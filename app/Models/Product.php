@@ -111,6 +111,7 @@ class Product extends Model
         'preorder_date' => 'date',
         'is_service' => 'boolean',
         'duration_minutes' => 'integer',
+        'business_unit_id' => 'integer',
     ];
 
     public function images()
