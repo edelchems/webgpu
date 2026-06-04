@@ -14,6 +14,9 @@ class Cart extends Model
     // BERITAHU LARAVEL BAHWA KOLOM INI ADALAH JSON/ARRAY
     protected $casts = [
         'product_data' => 'array',
+        'user_id' => 'integer',
+        'product_id' => 'integer',
+        'product_variation_id' => 'integer',
     ];
 
     public function user()
