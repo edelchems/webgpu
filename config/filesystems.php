@@ -75,7 +75,7 @@ return [
 
     'links' => [
         //public_path('storage') => storage_path('app/public'),
-        env('PUBLIC_STORAGE_PATH', public_path('storage')) => storage_path('app/public'),
+        env('PUBLIC_STORAGE_PATH', public_path('storage')) => storage_path('app/public')
     ],
 
 ];
