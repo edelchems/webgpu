@@ -32,6 +32,7 @@ Route::get('/login', function () {
     return view('auth.login');
 })->name('login')->middleware('guest');
 
+
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
 Route::get('/product/{slug}/{name?}', [HomeController::class, 'showProduct'])->name('product.show');
