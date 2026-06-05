@@ -112,6 +112,16 @@ class Product extends Model
         'is_service' => 'boolean',
         'duration_minutes' => 'integer',
         'business_unit_id' => 'integer',
+        'category_id' => 'integer',
+        'business_field_id' => 'integer',
+        'price' => 'integer',
+        'min_price' => 'decimal:2',
+        'max_price' => 'decimal:2',
+        'stock' => 'integer',
+        'reward_points' => 'integer',
+        'can_be_ordered_online' => 'integer',
+        'is_preorder' => 'boolean',
+        'is_price_range' => 'boolean',
     ];
 
     public function images()
