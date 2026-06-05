@@ -151,7 +151,7 @@
                 <div>
                     <h3 class="text-2xl font-black text-violet-950 flex items-center gap-2">
                         <span class="w-1.5 h-7 bg-amber-400 rounded-full"></span>
-                        Eksplorasi Karya
+                        Telusuri Produk dan Jasa
                     </h3>
                     <p class="text-sm text-slate-500 mt-1">Menampilkan inovasi terbaru dari seluruh unit pengelola usaha.
                     </p>
@@ -193,7 +193,7 @@
                     :class="isSorting ? 'opacity-30 pointer-events-none' : 'opacity-100'">
 
                     <template x-for="prod in items" :key="prod.id">
-                        <a :href="`/product/${prod.slug}/${encodeURIComponent(prod.name.toLowerCase().replace(/\s+/g, '-'))}`"
+                        <a :href="`/product/${prod.slug}/${prod.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`"
                             class="group bg-white rounded-md border border-slate-200 overflow-hidden hover:shadow-2xl hover:shadow-violet-200/50 hover:-translate-y-1.5 transition-all duration-300 flex flex-col">
 
                             <!-- Image Section (Multi Image Ready) -->
