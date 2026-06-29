@@ -66,4 +66,12 @@ class User extends Authenticatable
     {
         return $this->hasMany(\App\Models\Staff::class);
     }
+
+    public function isGugusChairman()
+    {
+        // Cek apakah user ini terdaftar di tabel gugus_leaders dan is_active-nya true
+        return \App\Models\GugusLeader::where('user_id', $this->id)
+            ->where('is_active', true)
+            ->exists();
+    }
 }

@@ -58,6 +58,62 @@
                     <span x-show="sidebarExpanded" class="font-medium">Dashboard</span>
                 </a>
 
+                <!-- Menu Ketua (Hanya muncul jika Ketua Aktif) -->
+                @if (auth()->user()->isGugusChairman())
+                    <div class="mt-8 mb-2 px-3">
+                        <span x-show="sidebarExpanded"
+                            class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Menu Ketua</span>
+                    </div>
+
+                    <div x-data="{ open: false }" class="relative group">
+                        <button @click="open = !open"
+                            class="w-full flex items-center p-3 text-slate-600 rounded-xl hover:bg-violet-50 hover:text-violet-600 transition-all group"
+                            :class="!sidebarExpanded && 'justify-center'">
+                            <i class="ph ph-bank text-2xl" :class="sidebarExpanded && 'mr-3'"></i>
+                            <span x-show="sidebarExpanded" class="font-medium flex-1 text-left">Manajemen Kas</span>
+                            <i x-show="sidebarExpanded"
+                                class="ph ph-caret-down text-xs transition-transform duration-200"
+                                :class="open ? 'rotate-180' : ''"></i>
+                        </button>
+
+                        <div x-show="open" @click.outside="open = false"
+                            x-transition:enter="transition ease-out duration-100"
+                            x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
+                            x-transition:leave="transition ease-in duration-75"
+                            x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
+                            :class="sidebarExpanded
+                                ?
+                                'mt-1 ml-11 space-y-1 relative' :
+                                'absolute left-full top-0 ml-3 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-2'"
+                            class="origin-top-left" x-cloak>
+
+                            <div x-show="!sidebarExpanded"
+                                class="px-4 py-2 text-xs font-bold text-slate-400 uppercase tracking-wider border-b border-slate-50 mb-1">
+                                Kas Induk
+                            </div>
+
+                            <a href="{{ route('ketua.gugus-finance.index') }}"
+                                class="block text-sm text-slate-500 hover:text-violet-600 rounded-lg transition-colors"
+                                :class="sidebarExpanded ? 'py-2 px-3' : 'py-2.5 px-4 hover:bg-slate-50'">
+                                Arus Kas Induk
+                            </a>
+                            <a href="{{ route('ketua.material-requests.index') }}"
+                                class="block text-sm text-slate-500 hover:text-violet-600 rounded-lg transition-colors"
+                                :class="sidebarExpanded ? 'py-2 px-3' : 'py-2.5 px-4 hover:bg-slate-50'">
+                                Validasi Pengajuan
+                            </a>
+
+                            <a href="{{ route('ketua.unit-finance.index') }}"
+                                class="block text-sm text-slate-500 hover:text-violet-600 rounded-lg transition-colors"
+                                :class="sidebarExpanded ? 'py-2 px-3' : 'py-2.5 px-4 hover:bg-slate-50'">
+                                Kas Unit Usaha
+                            </a>
+
+                            
+                        </div>
+                    </div>
+                @endif
+
                 @if (auth()->user()->cashiers()->where('is_active', 1)->exists())
                     <a href="{{ route('dashboard.kasir') }}"
                         class="flex items-center gap-3 px-4 py-3 text-slate-600 hover:bg-amber-50 hover:text-amber-600 rounded-xl font-bold transition-all mt-2">
@@ -184,9 +240,11 @@
 
                         <div x-show="open" @click.outside="open = false"
                             x-transition:enter="transition ease-out duration-100"
-                            x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
+                            x-transition:enter-start="opacity-0 scale-95"
+                            x-transition:enter-end="opacity-100 scale-100"
                             x-transition:leave="transition ease-in duration-75"
-                            x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
+                            x-transition:leave-start="opacity-100 scale-100"
+                            x-transition:leave-end="opacity-0 scale-95"
                             :class="sidebarExpanded
                                 ?
                                 'mt-1 ml-11 space-y-1 relative' :

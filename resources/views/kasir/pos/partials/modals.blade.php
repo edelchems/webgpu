@@ -538,27 +538,80 @@
         x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
         x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
 
-        <div class="p-8 text-center bg-emerald-500">
-            <div class="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4 text-white">
-                <i class="ph-bold ph-money text-3xl"></i>
+        <div class="p-6 text-center bg-emerald-500 relative">
+            <button @click="showCashModal = false"
+                class="absolute top-4 right-4 w-8 h-8 flex items-center justify-center bg-emerald-600 text-white rounded-full hover:bg-emerald-700 transition-colors">
+                <i class="ph-bold ph-x text-sm"></i>
+            </button>
+            <div class="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-3 text-white">
+                <i class="ph-bold ph-money text-2xl"></i>
             </div>
-            <h3 class="text-xl font-black text-white">Pembayaran Tunai</h3>
-            <p class="text-emerald-100 text-xs mt-1 font-bold uppercase tracking-widest">Konfirmasi Penerimaan Uang</p>
+            <h3 class="text-lg font-black text-white">Pembayaran Tunai</h3>
         </div>
 
-        <div class="p-8 text-center">
-            <p class="text-sm font-bold text-slate-500 uppercase tracking-widest mb-2">Total yang harus ditagih:</p>
-            <p class="text-4xl font-black text-emerald-600 tracking-tighter mb-8"
-                x-text="'Rp ' + formatRupiah(offlineGrandTotal)"></p>
+        <div class="p-8">
+            <div class="text-center mb-6">
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Total Tagihan:</p>
+                <p class="text-3xl font-black text-slate-800 tracking-tighter"
+                    x-text="'Rp ' + formatRupiah(activeTab === 'online' && selectedOrder ? selectedOrder.grand_total : offlineGrandTotal)">
+                </p>
+            </div>
+
+            <div class="mb-4">
+                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 block">Uang dari
+                    Pelanggan</label>
+                <div class="relative">
+                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-black text-slate-400">Rp</span>
+                    <input type="number" x-model.number="cashGiven" min="0"
+                        @keydown.enter="submitCashPayment()"
+                        class="w-full pl-12 pr-4 py-4 bg-slate-50 border-2 border-slate-100 text-slate-800 text-2xl font-black rounded-xl outline-none focus:border-emerald-500 transition-all text-right"
+                        onclick="this.select()">
+                </div>
+            </div>
+
+            <div class="flex gap-2 mb-6 overflow-x-auto pb-2 scrollbar-hide">
+                <button
+                    @click="cashGiven = (activeTab === 'online' && selectedOrder ? selectedOrder.grand_total : offlineGrandTotal)"
+                    class="shrink-0 px-4 py-2 bg-emerald-50 hover:bg-emerald-500 hover:text-white text-emerald-600 border border-emerald-100 text-xs font-bold rounded-lg transition-colors">Uang
+                    Pas</button>
+                <button @click="cashGiven = 50000"
+                    class="shrink-0 px-4 py-2 bg-slate-50 hover:bg-emerald-500 hover:text-white text-slate-600 border border-slate-100 text-xs font-bold rounded-lg transition-colors">50.000</button>
+                <button @click="cashGiven = 100000"
+                    class="shrink-0 px-4 py-2 bg-slate-50 hover:bg-emerald-500 hover:text-white text-slate-600 border border-slate-100 text-xs font-bold rounded-lg transition-colors">100.000</button>
+            </div>
+
+            <div class="mb-8 p-5 rounded-2xl border-2 transition-all"
+                :class="(cashGiven < (activeTab === 'online' && selectedOrder ? selectedOrder.grand_total :
+                    offlineGrandTotal)) ? 'bg-rose-50 border-rose-100' : 'bg-emerald-50 border-emerald-100'">
+                <div class="flex justify-between items-center">
+                    <span class="text-[10px] font-bold uppercase tracking-widest"
+                        :class="(cashGiven < (activeTab === 'online' && selectedOrder ? selectedOrder.grand_total :
+                            offlineGrandTotal)) ? 'text-rose-500' : 'text-emerald-600'">
+                        <span
+                            x-text="(cashGiven < (activeTab === 'online' && selectedOrder ? selectedOrder.grand_total : offlineGrandTotal)) ? 'Uang Kurang' : 'Kembalian'"></span>
+                    </span>
+
+                    <span class="text-2xl font-black tracking-tight"
+                        :class="(cashGiven < (activeTab === 'online' && selectedOrder ? selectedOrder.grand_total :
+                            offlineGrandTotal)) ? 'text-rose-600' : 'text-emerald-600'"
+                        x-text="(cashGiven < (activeTab === 'online' && selectedOrder ? selectedOrder.grand_total : offlineGrandTotal)) 
+                                ? '- Rp ' + formatRupiah((activeTab === 'online' && selectedOrder ? selectedOrder.grand_total : offlineGrandTotal) - cashGiven) 
+                                : 'Rp ' + formatRupiah(cashGiven - (activeTab === 'online' && selectedOrder ? selectedOrder.grand_total : offlineGrandTotal))">
+                    </span>
+                </div>
+            </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <button @click="showCashModal = false"
-                    class="py-4 bg-slate-100 text-slate-500 font-black uppercase tracking-widest text-[10px] rounded-xl hover:bg-slate-200 transition-colors">
+                    class="py-4 bg-white border-2 border-slate-100 text-slate-500 font-black uppercase tracking-widest text-[10px] rounded-xl hover:bg-slate-50 transition-colors">
                     Batal
                 </button>
-                <button @click="showCashModal = false; processOfflineCheckout('complete', true)"
-                    class="py-4 bg-emerald-500 text-white font-black uppercase tracking-widest text-[10px] rounded-xl hover:bg-emerald-600 shadow-xl shadow-emerald-200 transition-all">
-                    Selesaikan Pesanan
+
+                <button @click="submitCashPayment()"
+                    :disabled="cashGiven < (activeTab === 'online' && selectedOrder ? selectedOrder.grand_total :
+                        offlineGrandTotal)"
+                    class="py-4 bg-emerald-500 text-white font-black uppercase tracking-widest text-[10px] rounded-xl hover:bg-emerald-600 shadow-xl shadow-emerald-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                    Selesaikan
                 </button>
             </div>
         </div>

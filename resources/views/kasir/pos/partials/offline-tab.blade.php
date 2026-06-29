@@ -1,7 +1,7 @@
-<div x-show="activeTab === 'offline'" x-cloak class="flex-1 flex overflow-hidden w-full h-full bg-slate-50/50">
+<div x-show="activeTab === 'offline'" x-cloak class="flex-1 flex flex-col md:flex-row overflow-hidden w-full h-full bg-slate-50/50">
 
-    <div class="flex-1 flex flex-col h-full border-r border-slate-200">
-        <div class="p-6 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
+    <div class="flex-1 flex flex-col h-full md:border-r border-b md:border-b-0 border-slate-200">
+        <div class="p-4 md:p-6 bg-white border-b border-slate-200 flex flex-wrap gap-3 items-center justify-between shrink-0">
             <div>
                 <div class="flex items-center gap-3">
                     <h2 class="text-2xl font-black text-slate-800 flex items-center gap-3">

@@ -27,9 +27,12 @@
                             </div>
                             <span
                                 class="px-2 py-0.5 text-[9px] font-black uppercase tracking-widest rounded-md border transition-colors leading-none"
-                                :class="{ 'bg-rose-50 text-rose-600 border-rose-100': order
-                                    .payment_status === 'belum bayar', 'bg-emerald-50 text-emerald-600 border-emerald-100': order
-                                        .payment_status === 'sudah bayar' }"
+                                :class="{
+                                    'bg-rose-50 text-rose-600 border-rose-100': order
+                                        .payment_status === 'belum bayar',
+                                    'bg-emerald-50 text-emerald-600 border-emerald-100': order
+                                        .payment_status === 'sudah bayar'
+                                }"
                                 x-text="order.payment_status">
                             </span>
                         </div>
@@ -38,7 +41,8 @@
                             <div class="flex items-center gap-2 leading-none">
                                 <div
                                     class="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 shrink-0 text-[10px]">
-                                    <i class="ph-fill ph-user"></i></div>
+                                    <i class="ph-fill ph-user"></i>
+                                </div>
                                 <p class="text-[11px] font-bold text-slate-600 truncate w-20 md:w-28"
                                     x-text="order.user ? order.user.name : 'Guest'"></p>
                             </div>
@@ -91,6 +95,7 @@
                             <template x-for="(item, index) in selectedOrder.items" :key="item.id || index">
                                 <div
                                     class="flex items-start gap-4 p-4 bg-white rounded-2xl border shadow-sm hover:shadow-md border-slate-100 transition-all">
+
                                     <div
                                         class="w-14 h-14 bg-slate-50 rounded-xl shrink-0 border border-slate-100 overflow-hidden relative">
                                         <img x-show="getItemImage(item) !== null" :src="getItemImage(item)"
@@ -100,18 +105,43 @@
                                             x-show="getItemImage(item) === null" style="display: none;"><i
                                                 class="ph-fill ph-package text-2xl"></i></div>
                                     </div>
+
                                     <div class="flex-1 min-w-0">
                                         <h4 class="font-black text-slate-800 text-sm leading-tight truncate"
                                             x-text="item.product_data?.name || item.product?.name"></h4>
                                         <p class="text-[10px] font-bold text-slate-400 uppercase mt-0.5 mb-2 truncate"
                                             x-text="item.product_data?.variation_name ? 'Varian: ' + item.product_data.variation_name : 'Produk Standar'">
                                         </p>
+
+                                        <template
+                                            x-if="(item.product?.is_service || item.product_data?.is_service) && item.assigned_staff && item.assigned_staff.length > 0">
+                                            <div class="flex flex-wrap gap-1 mt-1.5">
+                                                <template x-for="staff in item.assigned_staff" :key="staff.staff_id">
+                                                    <div
+                                                        class="flex items-center gap-1 bg-indigo-50 border border-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded text-[9px] font-bold">
+                                                        <i class="ph-bold ph-wrench"></i>
+                                                        <span
+                                                            x-text="(availableStaffs.find(s => s.id == staff.staff_id)?.name) || staff.name || 'Pekerja'"></span>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+
+                                        <template
+                                            x-if="(item.product?.is_service || item.product_data?.is_service) && (!item.assigned_staff || item.assigned_staff.length === 0)">
+                                            <div
+                                                class="mt-1.5 inline-block bg-rose-50 border border-rose-100 text-rose-500 px-2 py-0.5 rounded text-[9px] font-bold">
+                                                <i class="ph-bold ph-warning-circle"></i> Belum ada pekerja
+                                            </div>
+                                        </template>
                                     </div>
+
                                     <div class="text-right shrink-0 flex flex-col items-end">
                                         <p class="text-[10px] font-bold text-slate-400"
-                                            x-text="item.quantity + ' x ' + formatRupiah(item.price)"></p>
+                                            x-text="item.quantity + ' x Rp ' + formatRupiah(item.price)"></p>
                                         <p class="text-sm font-black text-violet-700 mt-0.5"
                                             x-text="'Rp ' + formatRupiah(item.price * item.quantity)"></p>
+
                                         <div
                                             class="flex items-center gap-1 mt-2 bg-slate-100 border border-slate-200 rounded-lg p-1">
                                             <button @click="updateQty(index, -1)"
@@ -127,10 +157,24 @@
                                                 class="w-6 h-6 flex items-center justify-center bg-rose-50 rounded text-rose-500 hover:bg-rose-600 hover:text-white shadow-sm transition-colors"><i
                                                     class="ph-bold ph-trash"></i></button>
                                         </div>
+
+                                        <template x-if="item.product?.is_service || item.product_data?.is_service">
+                                            <button @click="openItemStaffModal(index, 'online')"
+                                                :class="item.assigned_staff && item.assigned_staff.length > 0 ?
+                                                    'bg-indigo-100 text-indigo-700 hover:bg-indigo-200' :
+                                                    'bg-rose-100 text-rose-700 hover:bg-rose-200 animate-pulse'"
+                                                class="mt-2 text-[10px] px-3 py-1.5 rounded-lg font-black flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer">
+                                                <i class="ph-bold ph-user-gear text-sm"></i>
+                                                <span
+                                                    x-text="item.assigned_staff && item.assigned_staff.length > 0 ? 'Ubah Pekerja' : 'Pilih Pekerja (Wajib)'"></span>
+                                            </button>
+                                        </template>
+
                                     </div>
                                 </div>
                             </template>
                         </div>
+
                         <button @click="openCatalogModal('online')"
                             class="w-full py-4 mt-2 border-2 border-dashed border-violet-200 text-violet-600 font-bold rounded-2xl hover:bg-violet-50 transition-colors flex items-center justify-center gap-2">
                             <i class="ph-bold ph-plus"></i> Tambah Produk Lain

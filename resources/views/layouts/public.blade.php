@@ -5,10 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Katalog Produk | Gugus Pengelola Usaha FTK Undiksha</title>
+    <title>Violet Store</title>
     @vite('resources/css/app.css')
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <meta name="description" content="Violet Store - Katalog penjualan produk dan jasa unggulan dari berbagai unit pengelola usaha di lingkungan Undiksha dan UMKM yang telah bekerja sama dengan Gugus Pengelola Usaha FTK Undiksha. Temukan produk inovasi terbaru dan jasa unggulan, dukung karya anak bangsa, dan nikmati pengalaman berbelanja yang mudah dan aman."> 
 </head>
 
 <body class="bg-slate-50 font-sans text-slate-800 antialiased" x-data="{ loginModalOpen: {{ !request()->is('login') && ($errors->has('email') || $errors->has('password')) ? 'true' : 'false' }}, logoutModalOpen: false }">

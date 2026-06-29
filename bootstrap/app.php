@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         //
         $middleware->alias([
             'role' => \App\Http\Middleware\CheckRole::class,
+            'chairman.active' => \App\Http\Middleware\ActiveChairman::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 
 class BusinessUnit extends Model
@@ -83,5 +84,72 @@ class BusinessUnit extends Model
     public function staff()
     {
         return $this->hasMany(Staff::class);
+    }
+
+    // Relasi ke Buku Kas
+    public function transactions()
+    {
+        return $this->hasMany(FinancialTransaction::class);
+    }
+
+    /**
+     * Mencatat Pemasukan (Penjualan)
+     */
+    /**
+     * Mencatat Pemasukan (Cash / Digital)
+     */
+    public function addIncome($amount, $description, $walletType = 'cash', $referenceType = null, $referenceId = null, $userId = null)
+    {
+        // Definisikan target kolom
+        $targetColumn = $walletType === 'digital' ? 'digital_balance' : 'cash_balance';
+
+        // TAMBAHKAN $targetColumn di dalam use (...)
+        return DB::transaction(function () use ($amount, $description, $walletType, $referenceType, $referenceId, $userId, $targetColumn) {
+
+            $this->increment($targetColumn, $amount);
+
+            return $this->transactions()->create([
+                'type' => 'income',
+                'wallet_type' => $walletType,
+                'amount' => $amount,
+                'description' => $description,
+                'balance_after' => $this->{$targetColumn},
+                'reference_type' => $referenceType,
+                'reference_id' => $referenceId,
+                'created_by' => $userId,
+            ]);
+        });
+    }
+
+    /**
+     * Mencatat Pengeluaran (Cash / Digital)
+     */
+    public function addExpense($amount, $description, $walletType = 'cash', $referenceType = null, $referenceId = null, $userId = null)
+    {
+        // Definisikan target kolom
+        $targetColumn = $walletType === 'digital' ? 'digital_balance' : 'cash_balance';
+
+        if ($this->{$targetColumn} < $amount) {
+            throw new \Exception("Saldo {$walletType} tidak mencukupi.");
+        }
+
+        // TAMBAHKAN $targetColumn di dalam use (...)
+        return DB::transaction(function () use ($amount, $description, $walletType, $referenceType, $referenceId, $userId, $targetColumn) {
+
+            $this->decrement($targetColumn, $amount);
+
+            $type = ($referenceType === 'repayment_to_induk') ? 'repayment_to_induk' : 'expense';
+
+            return $this->transactions()->create([
+                'type' => $type,
+                'wallet_type' => $walletType,
+                'amount' => $amount,
+                'description' => $description,
+                'balance_after' => $this->{$targetColumn},
+                'reference_type' => $referenceType,
+                'reference_id' => $referenceId,
+                'created_by' => $userId,
+            ]);
+        });
     }
 }

@@ -19,7 +19,7 @@ use App\Services\PaymentService;
 
 class PosController extends Controller
 {
-    public function index(BusinessUnit $unit)
+    public function index(Request $request, BusinessUnit $unit)
     {
         $userId = auth()->id();
 
@@ -50,11 +50,17 @@ class PosController extends Controller
         $pollOnline = env('POS_POLLING_ONLINE_MS', 5000);
         $pollOffline = env('POS_POLLING_OFFLINE_MS', 180000);
 
-        // Tambahkan di dalam PosController.php (fungsi index)
+        // Tambahan data pendukung
         $paymentMethods = \App\Models\PaymentMethod::where('is_active', true)->get();
         $ppnPercent = env('PPN_PERCENTAGE', 12);
 
-        return view('kasir.pos.index', compact(
+        // =========================================================
+        // 4. DETEKSI PERANGKAT (MOBILE vs DESKTOP)
+        // =========================================================
+        $userAgent = $request->header('User-Agent');
+        $isMobile = preg_match('/(android|bb\d+|meego).+mobile|avantgo|bada\/|blackberry|blazer|compal|elaine|fennec|hiptop|iemobile|ip(hone|od)|iris|kindle|lge |maemo|midp|mmp|mobile.+firefox|netfront|opera m(ob|in)i|palm( os)?|phone|p(ixi|re)\/|plucker|pocket|psp|series(4|6)0|symbian|treo|up\.(browser|link)|vodafone|wap|windows ce|xda|xiino/i', $userAgent);
+
+        $data = compact(
             'unit',
             'cashier',
             'onlineOrders',
@@ -64,7 +70,16 @@ class PosController extends Controller
             'pollOffline',
             'paymentMethods',
             'ppnPercent'
-        ));
+        );
+
+        // 5. RENDER TAMPILAN SESUAI PERANGKAT
+        if ($isMobile) {
+            // Arahkan ke file resources/views/kasir/pos/mobile.blade.php
+            return view('kasir.pos.mobile', $data);
+        }
+
+        // Arahkan ke file resources/views/kasir/pos/desktop.blade.php
+        return view('kasir.pos.desktop', $data);
     }
 
     /**
@@ -130,7 +145,7 @@ class PosController extends Controller
 
         try {
             $cashier = auth()->user();
-            $addedItemsNames = []; // Array untuk menampung nama barang yang baru ditambah
+            $addedItemsNames = [];
 
             // 2. CEK APAKAH ADA PERUBAHAN DATA (EDITED) DARI KASIR
             if ($request->has('edited_items') && !empty($request->edited_items)) {
@@ -143,10 +158,29 @@ class PosController extends Controller
                 foreach ($editedItems as $item) {
                     if (isset($item['id']) && !str_starts_with($item['id'], 'new_')) {
                         // A. UPDATE ITEM LAMA
-                        OrderItem::where('id', $item['id'])->update([
-                            'quantity' => $item['quantity'],
-                            'price'    => $item['price'],
-                        ]);
+                        $orderItem = OrderItem::find($item['id']);
+                        if ($orderItem) {
+                            $orderItem->update([
+                                'quantity' => $item['quantity'],
+                                'price'    => $item['price'],
+                            ]);
+
+                            // SINKRONISASI DATA STAFF UNTUK ITEM LAMA
+                            if (isset($item['assigned_staff']) && is_array($item['assigned_staff'])) {
+                                $orderItem->staff()->detach(); // Hapus staff lama agar tidak duplikat
+                                $basePoint = $item['product_data']['base_point'] ?? 0;
+                                foreach ($item['assigned_staff'] as $staff) {
+                                    if (!empty($staff['staff_id'])) {
+                                        $percentage = $staff['percentage'] ?? 100;
+                                        $points = ($percentage / 100) * $basePoint;
+                                        $orderItem->staff()->attach($staff['staff_id'], [
+                                            'percentage'    => $percentage,
+                                            'points_earned' => $points
+                                        ]);
+                                    }
+                                }
+                            }
+                        }
                         $newItemIds[] = $item['id'];
                     } else {
                         // B. TAMBAH ITEM BARU (Kasir menambah dari katalog)
@@ -160,13 +194,28 @@ class PosController extends Controller
                         ]);
                         $newItemIds[] = $newOrderItem->id;
 
+                        // SIMPAN DATA STAFF UNTUK ITEM BARU
+                        if (isset($item['assigned_staff']) && is_array($item['assigned_staff'])) {
+                            $basePoint = $item['product_data']['base_point'] ?? 0;
+                            foreach ($item['assigned_staff'] as $staff) {
+                                if (!empty($staff['staff_id'])) {
+                                    $percentage = $staff['percentage'] ?? 100;
+                                    $points = ($percentage / 100) * $basePoint;
+                                    $newOrderItem->staff()->attach($staff['staff_id'], [
+                                        'percentage'    => $percentage,
+                                        'points_earned' => $points
+                                    ]);
+                                }
+                            }
+                        }
+
                         $productName = $item['product_data']['name'] ?? 'Produk';
                         $variationName = $item['product_data']['variation_name'] ?? '';
                         $addedItemsNames[] = $productName . ($variationName ? " ($variationName)" : "") . " x" . $item['quantity'];
                     }
                 }
 
-                // C. HAPUS ITEM
+                // C. HAPUS ITEM YANG DIBUANG OLEH KASIR
                 $itemsToDelete = array_diff($oldItemIds, $newItemIds);
                 if (!empty($itemsToDelete)) {
                     OrderItem::whereIn('id', $itemsToDelete)->delete();
@@ -177,7 +226,6 @@ class PosController extends Controller
             // 3. LOGIKA KETERANGAN TRANSAKSI
             // =======================================================
             $keterangan = "Pesanan diselesaikan melalui kasir oleh " . $cashier->name . " pada tanggal " . now()->format('d-m-Y H:i') . ".";
-
             if (!empty($addedItemsNames)) {
                 $keterangan .= " Kasir menambah barang: " . implode(', ', $addedItemsNames) . ".";
             } else {
@@ -190,11 +238,9 @@ class PosController extends Controller
             $methodStr = strtolower($request->payment_method);
             $isCash = str_contains($methodStr, 'tunai') || str_contains($methodStr, 'cash');
             $isCod  = str_contains($methodStr, 'cod');
-
             $processType = $request->process_type;
             $newStatus = ($processType === 'shipping') ? 'Diproses' : 'Selesai';
 
-            // Data dasar untuk diupdate
             $orderData = [
                 'payment_method'       => $request->payment_method,
                 'subtotal'             => $request->subtotal,
@@ -204,106 +250,98 @@ class PosController extends Controller
                 'grand_total'          => $request->grand_total,
                 'cashier_id'           => $cashier->id,
                 'keterangan_transaksi' => $keterangan,
+                'tendered_amount'      => $request->tendered_amount,
+                'return_amount'        => $request->return_amount,
             ];
 
             if ($isCash) {
-                // JIKA CASH (TUNAI) -> Langsung Lunas & Hapus Token
                 $orderData['payment_status'] = 'sudah bayar';
                 $orderData['paid_at']        = now();
                 $orderData['status']         = $newStatus;
-                $orderData['snap_token']     = null; // Hapus Token
+                $orderData['snap_token']     = null;
 
                 $order->update($orderData);
-                DB::commit();
 
-                if ($request->is_ajax) {
-                    return response()->json(['status' => 'success', 'message' => 'Pesanan Tunai Berhasil Diselesaikan.']);
+                if (!$request->filled('business_unit_id')) {
+                    throw new \Exception("ID Unit Usaha tidak ditemukan dalam request.");
                 }
-                return redirect()->back()->with('success', 'Pesanan berhasil diselesaikan.');
+                $unit = \App\Models\BusinessUnit::findOrFail($request->business_unit_id);
+                $unit->addIncome(
+                    $request->grand_total,
+                    'Penjualan Kasir (CASH-online) INV: ' . $order->invoice_number,
+                    'cash',
+                    'order',
+                    $order->id,
+                    $cashier->id
+                );
+
+                DB::commit();
+                return response()->json(['status' => 'success', 'message' => 'Pesanan Tunai Berhasil Diselesaikan.']);
             } elseif ($isCod) {
-                // JIKA COD -> Belum Lunas & Hapus Token
                 $orderData['payment_status'] = 'belum bayar';
                 $orderData['status']         = $newStatus;
-                $orderData['snap_token']     = null; // Hapus Token
+                $orderData['snap_token']     = null;
 
                 $order->update($orderData);
-                DB::commit();
 
-                if ($request->is_ajax) {
-                    return response()->json(['status' => 'success', 'message' => 'Pesanan COD diproses.']);
+                if (!$request->filled('business_unit_id')) {
+                    throw new \Exception("ID Unit Usaha tidak ditemukan dalam request.");
                 }
-                return redirect()->back()->with('success', 'Pesanan COD berhasil diproses.');
+                $unit = \App\Models\BusinessUnit::findOrFail($request->business_unit_id);
+                $unit->addIncome(
+                    $request->grand_total,
+                    'Penjualan Kasir (COD-online) INV: ' . $order->invoice_number,
+                    'cash',
+                    'order',
+                    $order->id,
+                    $cashier->id
+                );
+
+                DB::commit();
+                return response()->json(['status' => 'success', 'message' => 'Pesanan COD diproses.']);
             } else {
-
-                // JIKA MENGGUNAKAN GATEWAY (QRIS / TRANSFER)
-
-                // 1. Cek apakah harga berubah? 
-                // Jika harga SAMA dan sudah ada token, langsung pakai yang lama.
+                // JIKA MENGGUNAKAN GATEWAY (MIDTRANS)
                 if (!empty($order->snap_token) && $order->grand_total == $request->grand_total) {
                     $snapToken = $order->snap_token;
                     $order->update($orderData);
                 } else {
-                    // 2. Jika harga BERUBAH atau token belum ada, buat token baru
                     Config::$serverKey = env('MIDTRANS_SERVER_KEY');
                     Config::$isProduction = env('MIDTRANS_IS_PRODUCTION', false);
                     Config::$isSanitized = env('MIDTRANS_IS_SANITIZED', true);
                     Config::$is3ds = env('MIDTRANS_IS_3DS', true);
 
-                    // LOGIKA NOMOR INVOICE SEQUENTIAL (-01, -02, dst)
-                    // Ambil invoice dasar (hapus suffix -xx jika sebelumnya sudah pernah diproses)
                     $baseInvoice = preg_replace('/-\d{2}$/', '', $order->invoice_number);
-
-                    // Naikkan jumlah percobaan
                     $newAttempt = (int)$order->checkout_attempts + 1;
-                    $suffix = '-' . str_pad($newAttempt, 2, '0', STR_PAD_LEFT); // Menghasilkan -01, -02, dst
-
-                    // Gabungkan (Pastikan total panjang tetap aman < 50 karakter)
+                    $suffix = '-' . str_pad($newAttempt, 2, '0', STR_PAD_LEFT);
                     $midtransOrderId = substr($baseInvoice, 0, 47) . $suffix;
 
                     $params = [
-                        'transaction_details' => [
-                            'order_id'     => $midtransOrderId,
-                            'gross_amount' => (int) $request->grand_total,
-                        ],
-                        'customer_details' => [
+                        'transaction_details' => ['order_id' => $midtransOrderId, 'gross_amount' => (int) $request->grand_total],
+                        'customer_details'    => [
                             'first_name' => $order->user ? $order->user->name : 'Pelanggan Kasir',
                             'email'      => $order->user ? $order->user->email : 'guest@example.com',
                         ]
                     ];
 
                     $enabledPayments = PaymentService::getMidtransEnabledPayments($request->payment_method);
-
                     if (!empty($enabledPayments)) {
                         $params['enabled_payments'] = $enabledPayments;
                     }
 
-
                     $snapToken = Snap::getSnapToken($params);
 
-                    // Simpan data: Invoice baru, Token baru, dan naikkan Counter Attempt
                     $orderData['invoice_number']    = $midtransOrderId;
                     $orderData['snap_token']        = $snapToken;
                     $orderData['checkout_attempts'] = $newAttempt;
-
                     $order->update($orderData);
                 }
 
                 DB::commit();
-
-                if ($request->is_ajax) {
-                    return response()->json([
-                        'status' => 'success',
-                        'snap_token' => $snapToken
-                    ]);
-                }
-                return redirect()->back()->with('error', 'Gunakan mode AJAX untuk gateway.');
+                return response()->json(['status' => 'success', 'snap_token' => $snapToken]);
             }
         } catch (\Exception $e) {
             DB::rollBack();
-            if ($request->is_ajax) {
-                return response()->json(['error' => 'Gagal: ' . $e->getMessage()], 500);
-            }
-            return redirect()->back()->with('error', 'Gagal: ' . $e->getMessage());
+            return response()->json(['error' => 'Gagal: ' . $e->getMessage()], 500);
         }
     }
 
@@ -318,8 +356,7 @@ class PosController extends Controller
             // TANGKAP ACTION TYPE DARI ALPINE (hold / complete)
             $actionType = $request->action_type ?? 'complete';
 
-            // 1. GENERATE INVOICE NUMBER BARU (Menggunakan Strip '-')
-            // Contoh Output: INV-2026-05-10-OFF-3U8A
+            // 1. GENERATE INVOICE NUMBER BARU
             $date = now()->format('Y-m-d');
             $randomString = strtoupper(Str::random(4));
             $invoiceNumber = "INV-{$date}-OFF-{$randomString}";
@@ -329,17 +366,16 @@ class PosController extends Controller
             $isCash = str_contains($methodStr, 'tunai') || str_contains($methodStr, 'cash');
 
             if ($actionType === 'hold') {
-                // JIKA HANYA SIMPAN DRAF
                 $paymentStatus = 'belum bayar';
                 $orderStatus = 'Draft';
                 $paidAt = null;
                 $keterangan = "Pesanan Draf dibuat oleh Kasir: " . $cashier->name . " pada " . now()->format('d-m-Y H:i');
             } else {
-                // JIKA LANGSUNG SELESAIKAN/BAYAR
+                // JIKA BUKAN CASH, statusnya harus 'belum bayar' meskipun action-nya 'complete'
                 $paymentStatus = $isCash ? 'sudah bayar' : 'belum bayar';
-                $orderStatus = 'Selesai';
+                $orderStatus = $isCash ? 'Selesai' : 'belum bayar'; // Menunggu Midtrans
                 $paidAt = $isCash ? now() : null;
-                $keterangan = "Pesanan Walk-in dibuat dan diselesaikan oleh Kasir: " . $cashier->name . " pada " . now()->format('d-m-Y H:i');
+                $keterangan = "Pesanan Walk-in dibuat oleh Kasir: " . $cashier->name . " pada " . now()->format('d-m-Y H:i');
             }
 
             // --- SUSUN USER SNAPSHOT ---
@@ -363,7 +399,7 @@ class PosController extends Controller
                     'final_price'      => $item['price'] ?? 0,
                     'subtotal'         => ($item['price'] ?? 0) * ($item['quantity'] ?? 0),
                     'product_data'     => $item['product_data'] ?? [],
-                    'assigned_staff'   => $item['assigned_staff'] ?? [], // <-- UPDATE: Simpan Pekerja ke Draf
+                    'assigned_staff'   => $item['assigned_staff'] ?? [],
                     'note'             => null,
                     'reservation_date' => null,
                     'reservation_time' => null,
@@ -374,7 +410,7 @@ class PosController extends Controller
             $order = Order::create([
                 'user_id'              => $request->user_id ?? null,
                 'business_unit_id'     => $request->business_unit_id,
-                'order_identity'       => $request->order_identity, // Simpan No Meja / Identitas
+                'order_identity'       => $request->order_identity,
                 'sales_channel'        => 'offline',
                 'invoice_number'       => $invoiceNumber,
                 'payment_method'       => $request->payment_method,
@@ -392,7 +428,9 @@ class PosController extends Controller
                 'keterangan_transaksi' => $keterangan,
                 'checkout_attempts'    => 1,
                 'user_snapshot'        => $userSnapshot,
-                'items_snapshot'       => $allItemSnapshots // Simpan JSON seluruh keranjang
+                'items_snapshot'       => $allItemSnapshots,
+                'tendered_amount'      => $request->tendered_amount ?? 0,
+                'return_amount'        => $request->return_amount ?? 0,
             ]);
 
             // 4. SIMPAN ORDER ITEMS, PEGAWAI JASA, & KURANGI STOK
@@ -406,15 +444,12 @@ class PosController extends Controller
                     'product_data'         => $item['product_data']
                 ]);
 
-                // --- UPDATE: SIMPAN DATA PEKERJA KE TABEL PIVOT ---
                 if (isset($item['assigned_staff']) && is_array($item['assigned_staff'])) {
                     $basePoint = $item['product_data']['base_point'] ?? 0;
-
                     foreach ($item['assigned_staff'] as $staff) {
                         if (!empty($staff['staff_id'])) {
                             $percentage = $staff['percentage'] ?? 100;
                             $points = ($percentage / 100) * $basePoint;
-
                             $orderItem->staff()->attach($staff['staff_id'], [
                                 'percentage'    => $percentage,
                                 'points_earned' => $points
@@ -422,21 +457,38 @@ class PosController extends Controller
                         }
                     }
                 }
-                // --------------------------------------------------
 
-                // Pengurangan stok selalu dilakukan untuk mencegah overselling
+                // Pengurangan stok (Booked)
                 Product::where('id', $item['product_id'])->decrement('stock', $item['quantity']);
-
                 if (isset($item['product_variation_id'])) {
                     ProductVariation::where('id', $item['product_variation_id'])->decrement('stock', $item['quantity']);
                 }
 
-                if ($actionType === 'complete') {
+                // Sold count hanya bertambah jika transaksi benar-benar selesai (Cash)
+                if ($actionType === 'complete' && $isCash) {
                     Product::where('id', $item['product_id'])->increment('sold_count', $item['quantity']);
                 }
             }
 
-            // 5. JIKA PEMBAYARAN MENGGUNAKAN MIDTRANS (QRIS/TRANSFER)
+            // ====================================================================
+            // 5. UPDATE SALDO KAS (HANYA UNTUK TRANSAKSI CASH / TUNAI)
+            // ====================================================================
+            // Jika Digital (Midtrans), lewati blok ini. Saldo akan diupdate via Webhook.
+            if ($actionType === 'complete' && $isCash) {
+                $unit = \App\Models\BusinessUnit::findOrFail($request->business_unit_id);
+
+                $unit->addIncome(
+                    $request->grand_total,
+                    'Penjualan Kasir (CASH) INV: ' . $order->invoice_number,
+                    'cash',
+                    'order',
+                    $order->id,
+                    $cashier->id
+                );
+            }
+            // ====================================================================
+
+            // 6. JIKA PEMBAYARAN MENGGUNAKAN MIDTRANS (QRIS/TRANSFER)
             $snapToken = null;
             if ($actionType === 'complete' && !$isCash) {
                 Config::$serverKey = env('MIDTRANS_SERVER_KEY');
@@ -458,27 +510,23 @@ class PosController extends Controller
                 ];
 
                 $enabledPayments = PaymentService::getMidtransEnabledPayments($request->payment_method);
-
                 if (!empty($enabledPayments)) {
                     $params['enabled_payments'] = $enabledPayments;
                 }
 
                 $snapToken = Snap::getSnapToken($params);
 
-                // Update invoice dan simpan token Midtrans
                 $order->update([
                     'invoice_number' => $midtransOrderId,
                     'snap_token'     => $snapToken
                 ]);
             }
 
-            // Simpan semua perubahan transaksi
             DB::commit();
 
-            // 6. KEMBALIKAN RESPONSE JSON KE ALPINE.JS
             return response()->json([
                 'status'     => 'success',
-                'message'    => $actionType === 'hold' ? 'Draf pesanan berhasil disimpan!' : 'Pesanan offline berhasil dibuat!',
+                'message'    => $actionType === 'hold' ? 'Draf pesanan berhasil disimpan!' : 'Pesanan berhasil dibuat!',
                 'order_id'   => $order->id,
                 'snap_token' => $snapToken
             ]);
@@ -487,6 +535,7 @@ class PosController extends Controller
             return response()->json(['error' => 'Gagal memproses pesanan offline: ' . $e->getMessage()], 500);
         }
     }
+
 
 
     public function printReceipt(Order $order)

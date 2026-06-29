@@ -89,7 +89,7 @@ return [
             'handler_with' => [
                 'host' => env('PAPERTRAIL_URL'),
                 'port' => env('PAPERTRAIL_PORT'),
-                'connectionString' => 'tls://'.env('PAPERTRAIL_URL').':'.env('PAPERTRAIL_PORT'),
+                'connectionString' => 'tls://' . env('PAPERTRAIL_URL') . ':' . env('PAPERTRAIL_PORT'),
             ],
             'processors' => [PsrLogMessageProcessor::class],
         ],
@@ -125,6 +125,14 @@ return [
 
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
+        ],
+
+        'finance' => [
+            'driver' => 'single',
+            // Nama file otomatis berubah sesuai tahun berjalan (contoh: finance-2026.log)
+            'path' => storage_path('logs/finance-' . date('Y') . '.log'),
+            'level' => 'info',
+            'replace_placeholders' => true,
         ],
 
     ],

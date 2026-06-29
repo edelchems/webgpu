@@ -302,7 +302,6 @@
                     <p class="text-slate-500 text-sm">Maaf, kami tidak menemukan karya yang sesuai dengan kriteria Anda.
                     </p>
                 </div>
-
             </div>
 
             <!-- Load More Button -->
@@ -317,7 +316,7 @@
 
                 <div x-show="!nextPageUrl && items.length > 0" x-cloak class="flex flex-col items-center">
                     <div class="h-1.5 w-12 bg-amber-400 rounded-full mb-4"></div>
-                    <p class="text-slate-400 text-xs font-bold uppercase tracking-widest">Inspirasi telah habis ditampilkan
+                    <p class="text-slate-400 text-xs font-bold uppercase tracking-widest">Produk dan Jasa telah habis ditampilkan
                     </p>
                 </div>
             </div>

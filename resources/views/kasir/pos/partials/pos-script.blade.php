@@ -1,76 +1,3 @@
-@extends('layouts.pos')
-
-@section('title', 'POS Desktop | ' . $unit->name)
-
-@push('scripts')
-    <script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ env('MIDTRANS_CLIENT_KEY') }}"></script>
-@endpush
-
-@section('alpine-data')
-    x-data="posSystem()"
-@endsection
-
-@section('header-center')
-    <div class="flex items-center gap-6">
-        <div class="flex items-center bg-slate-100 p-1 rounded-xl">
-            <button @click="activeTab = 'online'"
-                :class="activeTab === 'online' ? 'bg-white shadow-sm text-violet-700' : 'text-slate-500 hover:text-slate-700'"
-                class="px-6 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all flex items-center gap-2">
-                <i class="ph-bold ph-globe text-base"></i> Online
-                <span x-show="orders.length > 0" x-cloak
-                    class="ml-1 w-5 h-5 bg-rose-500 text-white rounded-full flex items-center justify-center text-[9px] shadow-sm animate-pulse"
-                    x-text="orders.length"></span>
-            </button>
-            <button @click="activeTab = 'offline'"
-                :class="activeTab === 'offline' ? 'bg-white shadow-sm text-emerald-700' : 'text-slate-500 hover:text-slate-700'"
-                class="px-6 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all flex items-center gap-2">
-                <i class="ph-bold ph-storefront text-base"></i> Offline
-            </button>
-            <button @click="openServiceListModal()"
-                class="px-5 py-2 ml-4 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 text-xs font-black uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all flex items-center gap-2 shadow-sm">
-                <i class="ph-bold ph-wrench"></i> Penugasan Pekerja
-            </button>
-        </div>
-
-        <div class="hidden lg:flex items-center gap-4 px-4 py-2 bg-slate-50 rounded-2xl border border-slate-100">
-            <div class="flex items-center gap-2 border-r border-slate-200 pr-4">
-                <div class="flex flex-col items-end">
-                    <span class="text-[8px] font-black uppercase text-slate-400 leading-none">Latensi</span>
-                    <span class="text-[10px] font-bold leading-none mt-1" :class="connectionColor"
-                        x-text="latency + ' ms'"></span>
-                </div>
-                <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="connectionBg"><i class="ph-bold"
-                        :class="connectionIcon"></i></div>
-            </div>
-            <div class="flex items-center gap-2">
-                <div
-                    class="w-8 h-8 bg-white border border-slate-200 rounded-lg flex items-center justify-center text-slate-600">
-                    <i class="ph-bold" :class="isMobile ? 'ph-device-mobile' : 'ph-desktop'"></i>
-                </div>
-                <div class="flex flex-col">
-                    <span class="text-[8px] font-black uppercase text-slate-400 leading-none">Akses via</span>
-                    <span class="text-[10px] font-bold text-slate-700 leading-none mt-1"
-                        x-text="isMobile ? 'Mobile' : 'Desktop'"></span>
-                </div>
-            </div>
-        </div>
-    </div>
-@endsection
-
-@section('content')
-
-    @include('kasir.pos.partials.modals')
-    @include('kasir.pos.partials.checkout')
-    @include('kasir.pos.partials.catalog')
-
-    <div class="flex-1 flex overflow-hidden w-full h-full relative">
-        @include('kasir.pos.partials.online-tab')
-        @include('kasir.pos.partials.offline-tab')
-    </div>
-
-@endsection
-
-@push('scripts')
     <script>
         function posSystem() {
             return {
@@ -132,6 +59,7 @@
 
                 // --- STATE MODAL & ALERT ---
                 showCashModal: false,
+                cashGiven: 0,
                 showStaffModal: false,
                 showDeleteModal: false,
                 itemToDeleteIndex: null,
@@ -423,15 +351,46 @@
                     this.showCheckoutModal = true;
                 },
 
-                finalizeOrder() {
-                    if (!this.validateServiceStaff('online')) {
+                finalizeOrder(skipCashConfirm = false) {
+                    if (!this.validateServiceStaff('online')) return;
+
+                    let methodStr = this.selectedOrder.payment_method ? this.selectedOrder.payment_method.toLowerCase() :
+                        '';
+                    let isCash = methodStr.includes('tunai') || methodStr.includes('cash') || methodStr.includes('cod');
+
+                    if (isCash && !skipCashConfirm) {
+                        this.cashGiven = this.selectedOrder.grand_total;
+                        this.showCashModal = true;
                         return;
                     }
+
                     this.processCheckoutAjax('complete');
+                },
+
+                submitCashPayment() {
+                    // Tutup modal uang tunai
+                    this.showCashModal = false;
+
+                    if (this.activeTab === 'online') {
+                        // Panggil finalizeOrder dengan flag skip agar tidak looping modal
+                        this.finalizeOrder(true);
+                    } else {
+                        // Jika offline, panggil proses offline
+                        this.processOfflineCheckout('complete', true);
+                    }
                 },
 
                 async processCheckoutAjax(processType) {
                     this.isProcessingPayment = true;
+
+                    // Deteksi metode pembayaran
+                    let methodStr = this.selectedOrder.payment_method ? this.selectedOrder.payment_method
+                        .toLowerCase() : '';
+                    let isCash = methodStr.includes('tunai') || methodStr.includes('cash') || methodStr.includes('cod');
+
+                    // Hitung nominal uang dan kembalian
+                    let tendered = isCash ? (Number(this.cashGiven) || 0) : 0;
+                    let returned = isCash ? (tendered - this.selectedOrder.grand_total) : 0;
 
                     try {
                         const response = await fetch("{{ url('/pos/orders') }}/" + this.selectedOrder.id +
@@ -451,14 +410,16 @@
                                     admin_fee: this.selectedOrder.admin_fee,
                                     payment_fee: this.selectedOrder.payment_fee,
                                     ppn_fee: this.selectedOrder.ppn_fee,
-                                    grand_total: this.selectedOrder.grand_total
+                                    grand_total: this.selectedOrder.grand_total,
+                                    business_unit_id: this.selectedOrder.business_unit_id,
+                                    // SIMPAN KE DATABASE
+                                    tendered_amount: tendered,
+                                    return_amount: returned
                                 })
                             });
 
                         const data = await response.json();
-
-                        if (!response.ok) throw new Error(data.error ||
-                            'Terjadi kesalahan pada server saat memproses pesanan.');
+                        if (!response.ok) throw new Error(data.error || 'Gagal memproses pesanan.');
 
                         if (data.snap_token) {
                             window.snap.pay(data.snap_token, {
@@ -466,24 +427,20 @@
                                     this.triggerPrintModal(this.selectedOrder.id, 'online');
                                 },
                                 onPending: (result) => {
-                                    this.showAlert('Menunggu pelanggan menyelesaikan pembayaran...',
-                                        'warning');
+                                    this.showAlert('Menunggu pembayaran...', 'warning');
                                     this.resetAndRefresh();
                                 },
                                 onError: (result) => {
-                                    this.showAlert('Pembayaran Gagal. Silakan coba metode lain.', 'error');
+                                    this.showAlert('Gagal.', 'error');
                                     this.isProcessingPayment = false;
                                 },
                                 onClose: () => {
-                                    this.showAlert('Popup pembayaran ditutup tanpa menyelesaikannya.',
-                                        'warning');
                                     this.isProcessingPayment = false;
                                 }
                             });
                         } else {
                             this.triggerPrintModal(this.selectedOrder.id, 'online');
                         }
-
                     } catch (error) {
                         this.showAlert(error.message, 'error');
                         this.isProcessingPayment = false;
@@ -507,8 +464,10 @@
 
                     // Jika metode tunai dan belum dikonfirmasi via modal, tampilkan modal
                     if (actionType === 'complete' && isCash && !skipCashConfirm) {
+                        // Set default uang diterima sama dengan total tagihan (Uang Pas)
+                        this.cashGiven = this.offlineGrandTotal;
                         this.showCashModal = true;
-                        return; 
+                        return;
                     }
 
                     // Mulai proses loading
@@ -527,6 +486,27 @@
                     });
 
                     try {
+                        // 4. Hitung uang dan kembalian (Paksa menjadi angka agar tidak undefined)
+                        let nominalUang = isCash ? (Number(this.cashGiven) || 0) : 0;
+                        let nominalKembalian = isCash ? (nominalUang - this.offlineGrandTotal) : 0;
+
+                        // 5. Susun objek payload dengan rapi
+                        let payloadData = {
+                            action_type: actionType,
+                            business_unit_id: this.businessUnitId,
+                            order_identity: this.orderIdentity,
+                            user_id: this.offlineCustomerId,
+                            customer_name: this.offlineCustomerName,
+                            payment_method: this.offlinePaymentMethod,
+                            items: cartPayload,
+                            subtotal: this.offlineSubtotal,
+                            payment_fee: this.offlinePaymentFee,
+                            ppn_fee: this.offlinePpnFee,
+                            grand_total: this.offlineGrandTotal,
+                            tendered_amount: nominalUang,
+                            return_amount: nominalKembalian
+                        };
+
                         const response = await fetch("{{ url('/pos/orders/offline') }}", {
                             method: 'POST',
                             headers: {
@@ -534,19 +514,7 @@
                                 'X-CSRF-TOKEN': '{{ csrf_token() }}',
                                 'Accept': 'application/json'
                             },
-                            body: JSON.stringify({
-                                action_type: actionType,
-                                business_unit_id: this.businessUnitId,
-                                order_identity: this.orderIdentity,
-                                user_id: this.offlineCustomerId,
-                                customer_name: this.offlineCustomerName,
-                                payment_method: this.offlinePaymentMethod,
-                                items: cartPayload,
-                                subtotal: this.offlineSubtotal,
-                                payment_fee: this.offlinePaymentFee,
-                                ppn_fee: this.offlinePpnFee,
-                                grand_total: this.offlineGrandTotal
-                            })
+                            body: JSON.stringify(payloadData)
                         });
 
                         const data = await response.json();
@@ -1025,9 +993,11 @@
 
                 scheduleNextPoll() {
                     this.pollTimeout = setTimeout(() => {
-                        if (!this.showStaffModal && !this.showDeleteModal && !this.showCatalogModal && !this
-                            .showAlertModal && !this.showCheckoutModal && !this.showPrintModal && !this
-                            .showDraftModal && !this.showIdentityModal) {
+                        // Tambahkan !this.showItemStaffModal dan !this.showServiceListModal agar tidak reset saat atur pekerja
+                        if (!this.showStaffModal && !this.showDeleteModal && !this.showCatalogModal &&
+                            !this.showAlertModal && !this.showCheckoutModal && !this.showPrintModal &&
+                            !this.showDraftModal && !this.showIdentityModal &&
+                            !this.showItemStaffModal && !this.showServiceListModal) {
                             this.fetchLiveOrders();
                         } else {
                             this.scheduleNextPoll();
@@ -1432,7 +1402,9 @@
                         return;
                     }
 
-                    // SKENARIO A: DARI KERANJANG OFFLINE (LOKAL)
+                    // ==========================================================
+                    // SKENARIO A: DARI KERANJANG OFFLINE (LOKAL SEPENUHNYA)
+                    // ==========================================================
                     if (this.checkoutSource === 'offline') {
                         let item = this.offlineCart[this.activeServiceItemId];
                         item.assigned_staff = validStaff;
@@ -1441,22 +1413,44 @@
                         this.showItemStaffModal = false;
                         this.showAlert('Pekerja berhasil ditugaskan ke keranjang.', 'success');
                     }
-                    // SKENARIO B: DARI KERANJANG ONLINE (LOKAL + DB)
+
+                    // ==========================================================
+                    // SKENARIO B: DARI KERANJANG ONLINE (HIBRIDA: LOKAL / DB)
+                    // ==========================================================
                     else if (this.checkoutSource === 'online') {
                         let item = this.selectedOrder.items[this.activeServiceItemId];
+
                         if (!item.id) {
                             this.showAlert('Error: Item pesanan tidak valid.', 'error');
                             return;
                         }
-                        this.sendStaffToDatabase(item.id, validStaff, () => {
+
+                        // PERBAIKAN: Jika item ini adalah barang BARU dari kasir (ID mulai dari 'new_')
+                        if (String(item.id).startsWith('new_')) {
+                            // CUKUP SIMPAN DI MEMORI LOKAL, JANGAN TEMBAK API
                             item.assigned_staff = validStaff;
                             item.staff_id = validStaff[0].staff_id;
+
+                            this.isEdited = true; // Memicu array items dikirim ke Backend saat diproses
                             this.showItemStaffModal = false;
-                        });
+                            this.showAlert('Pekerja berhasil ditambahkan ke barang baru.', 'success');
+                        }
+                        // Jika item ini barang LAMA yang memang sudah ada di database, update via API
+                        else {
+                            this.sendStaffToDatabase(item.id, validStaff, () => {
+                                item.assigned_staff = validStaff;
+                                item.staff_id = validStaff[0].staff_id;
+                                this.isEdited = true;
+                                this.showItemStaffModal = false;
+                            });
+                        }
                     }
-                    // SKENARIO C: DARI TOMBOL HEADER (GLOBAL)
+
+                    // ==========================================================
+                    // SKENARIO C: DARI TOMBOL HEADER JASA GLOBAL (DB LANGSUNG)
+                    // ==========================================================
                     else if (this.checkoutSource === 'global') {
-                        // activeServiceItemId di sini berisi ID dari Database
+                        // activeServiceItemId di sini berisi ID dari Database yang valid
                         this.sendStaffToDatabase(this.activeServiceItemId, validStaff, () => {
                             this.showItemStaffModal = false;
                             this.openServiceListModal(); // Refresh modal daftar
@@ -1529,4 +1523,3 @@
             }
         }
     </script>
-@endpush

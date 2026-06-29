@@ -25,6 +25,8 @@ use App\Http\Controllers\PosController;
 use App\Http\Controllers\Operator\CashierController;
 use App\Http\Controllers\Operator\StaffController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Operator\MaterialRequestController;
+use App\Http\Controllers\Ketua\GugusFinanceController;
 
 
 // Halaman Login Khusus (Stand-alone Page)
@@ -89,8 +91,6 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/pos/orders/{order}/checkout', [PosController::class, 'checkoutProcess'])->name('pos.orders.checkout');
     Route::delete('/pos/orders/{order}/rollback', [PosController::class, 'rollbackOrder'])->name('pos.orders.rollback');
 
-
-    // --- RUTE POS KASIR ---
     Route::post('/pos/orders/offline', [PosController::class, 'storeOfflineOrder'])->name('pos.orders.offline');
     Route::get('/pos/orders/{order}/print', [PosController::class, 'printReceipt'])->name('pos.orders.print');
 
@@ -216,7 +216,49 @@ Route::middleware(['auth', 'role:operator'])->prefix('operator')->name('operator
     Route::get('/units/{unit}/staff', [StaffController::class, 'index'])->name('units.staff.index');
     Route::post('/units/{unit}/staff', [StaffController::class, 'store'])->name('units.staff.store');
     Route::delete('/units/{unit}/staff/{id}', [StaffController::class, 'destroy'])->name('units.staff.destroy');
+
+    Route::prefix('{unit}')->group(function () {
+        Route::resource('material-requests', MaterialRequestController::class)
+            ->only(['index', 'show', 'create', 'store'])
+            ->names([
+                'index'  => 'material-requests.index',
+                'show'   => 'material-requests.show',
+                'create' => 'material-requests.create',
+                'store'  => 'material-requests.store',
+            ]);
+    });
+
+    Route::get('/master-materials/search', [MaterialRequestController::class, 'searchMasterMaterial'])
+        ->name('master-materials.search');
+
+    Route::post('/master-materials/ajax-store', [MaterialRequestController::class, 'storeMasterMaterialAjax'])
+        ->name('master-materials.ajax-store');
+
+
+    // Route Keuangan Unit Usaha
+    Route::prefix('{unit}')->group(function () {
+        Route::get('/finance', [App\Http\Controllers\Operator\UnitFinanceController::class, 'index'])->name('finance.index');
+        Route::post('/finance/income', [App\Http\Controllers\Operator\UnitFinanceController::class, 'storeIncome'])->name('finance.income');
+        Route::post('/finance/expense', [App\Http\Controllers\Operator\UnitFinanceController::class, 'storeExpense'])->name('finance.expense');
+        Route::post('/finance/repay', [App\Http\Controllers\Operator\UnitFinanceController::class, 'repayInduk'])->name('finance.repay');
+    });
 });
+
+Route::prefix('ketua')->middleware(['auth', 'chairman.active'])->group(function () {
+    // Semua route di dalam sini sekarang hanya bisa dibuka oleh Ketua Aktif
+    Route::get('/kas-induk', [GugusFinanceController::class, 'index'])->name('ketua.gugus-finance.index');
+    Route::post('/kas-induk/add', [GugusFinanceController::class, 'addFunds'])->name('ketua.gugus-finance.add');
+    Route::post('/kas-induk/adjust', [GugusFinanceController::class, 'adjustBalance'])->name('ketua.gugus-finance.adjust');
+
+
+    Route::get('/pengajuan-bahan', [App\Http\Controllers\Ketua\MaterialRequestController::class, 'index'])->name('ketua.material-requests.index');
+    Route::get('/pengajuan-bahan/{id}', [App\Http\Controllers\Ketua\MaterialRequestController::class, 'show'])->name('ketua.material-requests.show');
+    Route::post('/pengajuan-bahan/{id}/approve', [App\Http\Controllers\Ketua\MaterialRequestController::class, 'approve'])->name('ketua.material-requests.approve');
+
+    Route::get('/kas-unit', [App\Http\Controllers\Ketua\UnitFinanceController::class, 'index'])->name('ketua.unit-finance.index');
+    Route::get('/kas-unit/{id}', [App\Http\Controllers\Ketua\UnitFinanceController::class, 'show'])->name('ketua.unit-finance.show');
+});
+
 
 Route::get('/auth/google/redirect', [GoogleController::class, 'redirectToGoogle'])->name('google.login');
 Route::get('/auth/google/callback', [GoogleController::class, 'handleGoogleCallback']);
