@@ -86,8 +86,6 @@ Route::middleware(['auth'])->group(function () {
 
     /// Rute untuk Kasir (POS)
     Route::get('/pos/{unit}', [PosController::class, 'index'])->name('pos.index');
-    Route::get('/pos/{unit}/api/orders', [PosController::class, 'apiOrders'])->name('pos.api.orders');
-    Route::get('/pos/api/{unit}/products', [PosController::class, 'apiProducts'])->name('pos.api.products');
     Route::post('/pos/orders/{order}/checkout', [PosController::class, 'checkoutProcess'])->name('pos.orders.checkout');
     Route::delete('/pos/orders/{order}/rollback', [PosController::class, 'rollbackOrder'])->name('pos.orders.rollback');
 
@@ -95,15 +93,24 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/pos/orders/{order}/print', [PosController::class, 'printReceipt'])->name('pos.orders.print');
 
     // --- RUTE DRAF KASIR OFFLINE ---
-    Route::get('/pos/api/{unit}/drafts', [PosController::class, 'getDrafts'])->name('pos.api.drafts');
     Route::delete('/pos/orders/{order}/delete-draft', [PosController::class, 'deleteDraft']);
 
-    Route::get('/pos/api/customers/search', [PosController::class, 'searchCustomers']);
 
-    Route::get('/pos/api/units/{unit}/offline-orders', [PosController::class, 'getOfflineOrders'])->name('pos.api.offline_orders');
 
-    Route::get('/pos/api/units/{unit}/service-items', [PosController::class, 'getServiceItems']);
-    Route::post('/pos/api/order-items/{itemId}/assign-staff', [PosController::class, 'assignStaffToItem']);
+    Route::middleware('ajax')->group(function () {
+        Route::get('/pos/{unit}/api/orders', [PosController::class, 'apiOrders'])->name('pos.api.orders');
+        Route::get('/pos/api/{unit}/products', [PosController::class, 'apiProducts'])->name('pos.api.products');
+
+
+        Route::get('/pos/api/{unit}/drafts', [PosController::class, 'getDrafts'])->name('pos.api.drafts');
+
+        Route::get('/pos/api/customers/search', [PosController::class, 'searchCustomers']);
+
+        Route::get('/pos/api/units/{unit}/offline-orders', [PosController::class, 'getOfflineOrders'])->name('pos.api.offline_orders');
+
+        Route::get('/pos/api/units/{unit}/service-items', [PosController::class, 'getServiceItems']);
+        Route::post('/pos/api/order-items/{itemId}/assign-staff', [PosController::class, 'assignStaffToItem']);
+    });
 });
 
 // Rute untuk Admin SAJA (Bisa tambah user, hapus produk, dll)
@@ -262,3 +269,7 @@ Route::prefix('ketua')->middleware(['auth', 'chairman.active'])->group(function 
 
 Route::get('/auth/google/redirect', [GoogleController::class, 'redirectToGoogle'])->name('google.login');
 Route::get('/auth/google/callback', [GoogleController::class, 'handleGoogleCallback']);
+
+Route::get('/home', function () {
+    return redirect('/');
+});

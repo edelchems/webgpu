@@ -5,14 +5,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Violet Store</title>
+    <title>Violet Store By Gugus Pengelola Usaha FTK Undiksha</title>
     @vite('resources/css/app.css')
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <meta name="description" content="Violet Store - Katalog penjualan produk dan jasa unggulan dari berbagai unit pengelola usaha di lingkungan Undiksha dan UMKM yang telah bekerja sama dengan Gugus Pengelola Usaha FTK Undiksha. Temukan produk inovasi terbaru dan jasa unggulan, dukung karya anak bangsa, dan nikmati pengalaman berbelanja yang mudah dan aman."> 
+    <meta name="description"
+        content="Violet Store - Katalog penjualan produk dan jasa unggulan dari berbagai unit pengelola usaha di lingkungan Undiksha dan UMKM yang telah bekerja sama dengan Gugus Pengelola Usaha FTK Undiksha. Temukan produk inovasi terbaru dan jasa unggulan, dukung karya anak bangsa, dan nikmati pengalaman berbelanja yang mudah dan aman.">
+    <style>
+        [x-cloak] {
+            display: none !important;
+        }
+    </style>
 </head>
 
-<body class="bg-slate-50 font-sans text-slate-800 antialiased" x-data="{ loginModalOpen: {{ !request()->is('login') && ($errors->has('email') || $errors->has('password')) ? 'true' : 'false' }}, logoutModalOpen: false }">
+<body class="bg-slate-50 font-sans text-slate-800 antialiased" x-data="{
+    loginModalOpen: {{ $errors->has('email') ? 'true' : 'false' }},
+    logoutModalOpen: false
+}">
 
     <!-- NAVBAR NUANSA UNGU GELAP -->
     <nav class="sticky top-0 z-50 bg-violet-900 border-b border-violet-950 shadow-lg">
@@ -61,10 +70,10 @@
                     <!-- User Dropdown -->
                     <div class="relative" x-data="{ userMenuOpen: false }" @click.away="userMenuOpen = false">
                         <button @click="userMenuOpen = !userMenuOpen"
-                            class="hidden sm:flex items-center space-x-2 px-4 py-2 bg-violet-800 border border-violet-700 text-white rounded-xl text-sm font-medium hover:bg-violet-700 transition cursor-pointer">
+                            class="flex items-center justify-center p-2 sm:px-4 sm:py-2 sm:space-x-2 bg-violet-800 border border-violet-700 text-white rounded-xl text-sm font-medium hover:bg-violet-700 transition cursor-pointer">
                             <i class="ph-bold ph-user text-lg"></i>
-                            <span>{{ Auth::user()->name }}</span>
-                            <i class="ph-bold ph-caret-down text-xs transition-transform duration-200"
+                            <span class="hidden sm:block">{{ Auth::user()->name }}</span>
+                            <i class="hidden sm:block ph-bold ph-caret-down text-xs transition-transform duration-200"
                                 :class="{ 'rotate-180': userMenuOpen }"></i>
                         </button>
 
@@ -97,7 +106,8 @@
                                 <div class="h-px bg-slate-100 my-1"></div>
                                 <a href="/dashboard"
                                     class="flex items-center px-4 py-2.5 text-sm font-bold text-violet-700 hover:bg-violet-50 transition-colors">
-                                    <i class="ph-bold ph-squares-four text-lg mr-3"></i> Dashboard Admin
+                                    <i class="ph-bold ph-squares-four text-lg mr-3"></i>
+                                    Dashboard {{ Auth::user()->isAdmin() ? 'Admin' : 'Operator' }}
                                 </a>
                             @endif
 
@@ -114,9 +124,10 @@
                     </div>
                 @else
                     <button @click="loginModalOpen = true"
-                        class="hidden sm:flex items-center space-x-2 px-5 py-2.5 bg-amber-400 text-violet-950 rounded-xl text-sm font-bold hover:bg-amber-300 transition-colors cursor-pointer shadow-sm">
+                        class="flex items-center justify-center p-2.5 sm:px-5 sm:py-2.5 sm:space-x-2 bg-amber-400 text-violet-950 rounded-xl text-sm font-bold hover:bg-amber-300 transition-colors cursor-pointer shadow-sm">
                         <i class="ph-bold ph-user text-lg"></i>
-                        <span>Masuk</span>
+                        <span class="hidden sm:block">Masuk</span>
+
                     </button>
                 @endauth
             </div>
@@ -160,7 +171,8 @@
     <div x-show="loginModalOpen" style="display: none;" class="fixed inset-0 z-[100] overflow-y-auto"
         aria-labelledby="modal-title" role="dialog" aria-modal="true">
         <div x-show="loginModalOpen" x-transition.opacity
-            class="fixed inset-0 bg-violet-950/60 backdrop-blur-sm transition-opacity" @click="loginModalOpen = false">
+            class="fixed inset-0 bg-violet-950/60 backdrop-blur-sm transition-opacity"
+            @click="loginModalOpen = false">
         </div>
 
         <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
@@ -191,12 +203,14 @@
                             Lanjutkan dengan Google
                         </a>
 
+                        <!--
                         <a href="/login/facebook"
                             class="w-full flex items-center justify-center px-4 py-3.5 border border-transparent rounded-xl bg-[#1877F2] hover:bg-[#166FE5] transition-colors shadow-sm text-white font-bold text-sm">
                             <img src="https://www.svgrepo.com/show/475647/facebook-color.svg"
                                 class="w-5 h-5 mr-3 filter brightness-0 invert" alt="Facebook">
                             Lanjutkan dengan Facebook
                         </a>
+                        -->
                     </div>
 
                     <div class="mt-8 flex items-center justify-between">
@@ -251,11 +265,11 @@
         </div>
     </div>
 
-    <!-- MODAL LOGOUT (Tetap menggunakan aksen merah/rose untuk peringatan) -->
     <div x-show="logoutModalOpen" style="display: none;" class="fixed inset-0 z-[100] overflow-y-auto"
         aria-labelledby="modal-title-logout" role="dialog" aria-modal="true">
         <div x-show="logoutModalOpen" x-transition.opacity
             class="fixed inset-0 bg-violet-950/60 backdrop-blur-sm transition-opacity"></div>
+
         <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
             <div @click.outside="logoutModalOpen = false" x-show="logoutModalOpen" x-transition
                 class="relative transform overflow-hidden rounded-[2rem] bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-sm border border-slate-100">
@@ -271,6 +285,7 @@
                             Anda?</p>
                     </div>
                 </div>
+
                 <div class="bg-slate-50 px-6 py-5 grid grid-cols-2 gap-4 border-t border-slate-100">
                     <button @click="logoutModalOpen = false" type="button"
                         class="w-full px-4 py-3 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 transition-colors shadow-sm text-slate-700 font-bold text-sm">
@@ -280,6 +295,10 @@
                         class="w-full px-4 py-3 border border-transparent rounded-xl bg-rose-600 hover:bg-rose-700 transition-colors shadow-sm text-white font-bold text-sm">
                         Ya, Keluar
                     </button>
+
+                    <form x-ref="logoutForm" method="POST" action="{{ route('logout') }}" class="hidden">
+                        @csrf
+                    </form>
                 </div>
             </div>
         </div>

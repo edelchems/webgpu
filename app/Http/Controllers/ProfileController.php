@@ -23,21 +23,32 @@ class ProfileController extends Controller
      */
     public function updatePassword(Request $request)
     {
+        // 1. Ambil data user yang sedang login
+        $user = auth()->user();
+
+        // 2. Lakukan validasi dinamis
         $request->validate([
-            // 'current_password' adalah validasi bawaan Laravel untuk mengecek kecocokan dengan password saat ini
-            'current_password' => ['required', 'current_password'],
+            // Jika user sudah punya password, wajib isi dan cek current_password.
+            // Jika belum (misal dari Google), abaikan (nullable).
+            'current_password' => $user->password ? ['required', 'current_password'] : ['nullable'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
+            // 3. Tambahkan pesan error berbahasa Indonesia agar lebih rapi
+            'current_password.required' => 'Password saat ini wajib diisi.',
             'current_password.current_password' => 'Password saat ini salah.',
+            'password.required' => 'Password baru wajib diisi.',
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
             'password.min' => 'Password baru minimal harus 8 karakter.'
         ]);
 
-        auth()->user()->update([
+        // 4. Update password ke database
+        $user->update([
             'password' => Hash::make($request->password),
         ]);
 
-        return back()->with('success', 'Password akun berhasil diubah!');
+        // 5. Kembalikan ke halaman sebelumnya dengan session 'success' 
+        // Ini akan memicu notifikasi Alpine.js yang sudah kita buat!
+        return back()->with('success', $user->password ? 'Password berhasil diperbarui!' : 'Password berhasil dibuat!');
     }
 
     public function updateProfile(Request $request)

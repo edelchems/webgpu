@@ -15,7 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\CheckRole::class,
             'chairman.active' => \App\Http\Middleware\ActiveChairman::class,
+            'ajax' => \App\Http\Middleware\EnsureJsonRequest::class,
         ]);
+        
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

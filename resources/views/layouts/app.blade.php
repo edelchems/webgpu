@@ -109,16 +109,17 @@
                                 Kas Unit Usaha
                             </a>
 
-                            
+
                         </div>
                     </div>
                 @endif
 
                 @if (auth()->user()->cashiers()->where('is_active', 1)->exists())
                     <a href="{{ route('dashboard.kasir') }}"
-                        class="flex items-center gap-3 px-4 py-3 text-slate-600 hover:bg-amber-50 hover:text-amber-600 rounded-xl font-bold transition-all mt-2">
-                        <i class="ph-bold ph-calculator text-xl"></i>
-                        <span>Dashboard Kasir</span>
+                        class="flex items-center p-3 text-slate-600 rounded-xl hover:bg-slate-50 hover:text-indigo-600 transition-all group"
+                        :class="!sidebarExpanded && 'justify-center'">
+                        <i class="ph ph-calculator text-2xl" :class="sidebarExpanded && 'mr-3'"></i>
+                        <span x-show="sidebarExpanded" class="font-medium">Dashboard Kasir</span>
                     </a>
                 @endif
 
@@ -185,7 +186,8 @@
                             x-transition:enter="transition ease-out duration-100"
                             x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
                             x-transition:leave="transition ease-in duration-75"
-                            x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
+                            x-transition:leave-start="opacity-100 scale-100"
+                            x-transition:leave-end="opacity-0 scale-95"
                             :class="sidebarExpanded
                                 ?
                                 'mt-1 ml-11 space-y-1 relative' :
@@ -268,9 +270,10 @@
 
                 @if (auth()->user()->isOperator())
                     <a href="{{ route('operator.dashboard') }}"
-                        class="flex items-center p-3 text-slate-600 rounded-xl hover:bg-indigo-50 hover:text-indigo-600 transition-all group">
-                        <i class="ph ph-squares-four text-2xl mr-3"></i>
-                        <span class="font-medium">Unit Saya</span>
+                        class="flex items-center p-3 text-slate-600 rounded-xl hover:bg-slate-50 hover:text-indigo-600 transition-all group"
+                        :class="!sidebarExpanded && 'justify-center'">
+                        <i class="ph ph-squares-four text-2xl" :class="sidebarExpanded && 'mr-3'"></i>
+                        <span x-show="sidebarExpanded" class="font-medium">Unit Saya</span>
                     </a>
                 @endif
 
