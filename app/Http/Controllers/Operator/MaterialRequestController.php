@@ -102,7 +102,7 @@ class MaterialRequestController extends Controller
     }
 
     // 4. Menampilkan Detail 1 Pengajuan
-    public function show($id)
+    public function show($unit,$id)
     {
         $materialRequest = MaterialRequest::with(['businessUnit', 'items'])
             ->where('id', $id)
