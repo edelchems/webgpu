@@ -113,6 +113,7 @@ Route::middleware(['auth'])->group(function () {
     });
 });
 
+
 // Rute untuk Admin SAJA (Bisa tambah user, hapus produk, dll)
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
