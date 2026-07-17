@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers\Ketua;
 
-namespace App\Http\Controllers\Ketua;
-
 use App\Http\Controllers\Controller;
 use App\Models\BusinessUnit;
 use Illuminate\Http\Request;

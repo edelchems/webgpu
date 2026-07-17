@@ -21,7 +21,7 @@ class ActiveChairman
         $activeChairman = GugusLeader::where('is_active', true)->first();
 
         // Jika ada ketua aktif, DAN ID user yang login sama dengan ID ketua tersebut
-        if ($activeChairman && Auth::id() === $activeChairman->user_id) {
+        if ($activeChairman && Auth::id() == $activeChairman->user_id) {
             return $next($request); // Silakan masuk
         }
 
