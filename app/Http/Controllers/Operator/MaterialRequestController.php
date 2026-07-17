@@ -106,7 +106,6 @@ class MaterialRequestController extends Controller
     {
         $materialRequest = MaterialRequest::with(['businessUnit', 'items'])
             ->where('id', $id)
-            ->where('created_by', Auth::id()) // Keamanan: Hanya bisa lihat milik sendiri
             ->firstOrFail();
 
         return view('operator.material_requests.show', compact('materialRequest'));
