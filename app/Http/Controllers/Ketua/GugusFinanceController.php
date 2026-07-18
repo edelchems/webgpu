@@ -17,7 +17,11 @@ class GugusFinanceController extends Controller
         // Ambil akun utama Gugus, jika belum ada otomatis buatkan dengan saldo 0
         $account = GugusAccount::firstOrCreate(
             ['id' => 1],
-            ['name' => 'Kas Induk Gugus Pengelola Usaha FTK', 'balance' => 0]
+            [
+                'name' => 'Kas Induk Gugus Pengelola Usaha FTK',
+                'cash_balance' => 0,
+                'debt_balance' => 0
+            ]
         );
 
         // Ambil riwayat log transaksi (Buku Kas)
@@ -26,29 +30,36 @@ class GugusFinanceController extends Controller
         return view('ketua.gugus_finance.index', compact('account', 'transactions'));
     }
 
-    // Menambah Saldo (Contoh: Dana dari Rektorat / Sponsor)
+    // Menambah Saldo (Dana dari Rektorat / Sponsor / Pinjaman)
     public function addFunds(Request $request)
     {
         $request->validate([
             'amount' => 'required|integer|min:1',
+            'funding_type' => 'required|in:modal,pinjaman',
             'description' => 'required|string|max:255',
         ]);
 
         $account = GugusAccount::findOrFail(1);
 
-        // Memanfaatkan fungsi addIncome yang sudah kita buat sebelumnya
+        // Format prefix deskripsi sesuai jenis pemasukan
+        $prefix = $request->funding_type === 'pinjaman' ? 'Penerimaan Pinjaman: ' : 'Penerimaan Modal: ';
+
+        // Memanggil fungsi addIncome dengan urutan parameter yang BENAR sesuai di Model
         $account->addIncome(
-            $request->amount,
-            'Penerimaan Kas: ' . $request->description,
-            'manual_addition',
-            null,
-            Auth::id()
+            $request->amount,                    // 1. $amount
+            $prefix . $request->description,     // 2. $description
+            'cash',                              // 3. $walletType (Default masuk ke cash_balance)
+            'manual_addition',                   // 4. $referenceType
+            null,                                // 5. $referenceId
+            Auth::id(),                          // 6. $userId
+            $request->funding_type               // 7. $fundingType (modal / pinjaman)
         );
 
         Log::channel('finance')->info('PENAMBAHAN_DANA_INDUK', [
             'eksekutor_id' => Auth::id(),
             'nama_eksekutor' => Auth::user()->name ?? 'Unknown',
             'nominal' => $request->amount,
+            'jenis' => $request->funding_type,
             'keterangan' => $request->description,
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent()
@@ -66,7 +77,9 @@ class GugusFinanceController extends Controller
         ]);
 
         $account = GugusAccount::findOrFail(1);
-        $currentBalance = $account->balance;
+
+        // Cek berdasarkan cash_balance
+        $currentBalance = $account->cash_balance;
         $newBalance = $request->actual_balance;
 
         if ($currentBalance === $newBalance) {
@@ -78,9 +91,24 @@ class GugusFinanceController extends Controller
 
         // Lakukan penyesuaian berdasarkan selisih (Naik atau Turun)
         if ($newBalance > $currentBalance) {
-            $account->addIncome($difference, 'Koreksi Naik (Audit): ' . $request->reason, 'balance_adjustment', null, Auth::id());
+            $account->addIncome(
+                $difference,                                 // 1. $amount
+                'Koreksi Naik (Audit): ' . $request->reason, // 2. $description
+                'cash',                                      // 3. $walletType
+                'balance_adjustment',                        // 4. $referenceType
+                null,                                        // 5. $referenceId
+                Auth::id(),                                  // 6. $userId
+                'modal'                                      // 7. $fundingType (dipaksa modal agar tidak jadi hutang)
+            );
         } else {
-            $account->addExpense($difference, 'Koreksi Turun (Audit): ' . $request->reason, 'balance_adjustment', null, Auth::id());
+            $account->addExpense(
+                $difference,                                  // 1. $amount
+                'Koreksi Turun (Audit): ' . $request->reason, // 2. $description
+                'cash',                                       // 3. $walletType
+                'balance_adjustment',                         // 4. $referenceType
+                null,                                         // 5. $referenceId
+                Auth::id()                                    // 6. $userId
+            );
         }
 
         Log::channel('finance')->warning('KOREKSI_SALDO_PAKSA', [
