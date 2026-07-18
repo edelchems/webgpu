@@ -59,7 +59,7 @@ class MaterialRequestController extends Controller
                     $account = GugusAccount::first();
 
                     // Validasi kecukupan saldo
-                    if (!$account || $account->balance < $totalCost) {
+                    if (!$account || $account->cash_balance < $totalCost) {
                         throw new \Exception('Saldo Kas Induk tidak mencukupi untuk mendanai pengajuan senilai Rp ' . number_format($totalCost, 0, ',', '.'));
                     }
 
