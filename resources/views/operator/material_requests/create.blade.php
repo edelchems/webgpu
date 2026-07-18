@@ -115,7 +115,7 @@
 
                 <button type="submit" :disabled="selectedItems.length === 0"
                     class="w-full md:w-auto inline-flex items-center justify-center px-8 py-4 bg-violet-900 text-white text-sm uppercase tracking-widest font-black rounded-2xl shadow-xl shadow-violet-200/50 hover:bg-violet-950 transform hover:-translate-y-1 transition-all disabled:opacity-50 disabled:transform-none disabled:pointer-events-none">
-                    <i class="ph-bold ph-paper-plane-right text-lg mr-2"></i> Kirim Pengajuan
+                    <i class="ph-bold ph-paper-plane-right text-lg mr-2"></i> Simpan Draf
                 </button>
             </div>
         </form>

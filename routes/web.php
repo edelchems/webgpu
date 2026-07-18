@@ -226,13 +226,21 @@ Route::middleware(['auth', 'role:operator'])->prefix('operator')->name('operator
     Route::delete('/units/{unit}/staff/{id}', [StaffController::class, 'destroy'])->name('units.staff.destroy');
 
     Route::prefix('{unit}')->group(function () {
+        Route::post('material-requests/{id}/setToDraft', [MaterialRequestController::class, 'setToDraft'])->name('material-requests.setToDraft');
+
+        Route::post('material-requests/{id}/submit', [MaterialRequestController::class, 'submit'])
+            ->name('material-requests.submit');
+
         Route::resource('material-requests', MaterialRequestController::class)
-            ->only(['index', 'show', 'create', 'store'])
+            ->only(['index', 'show', 'edit', 'create', 'store', 'update', 'destroy'])
             ->names([
                 'index'  => 'material-requests.index',
                 'show'   => 'material-requests.show',
+                'edit'   => 'material-requests.edit',
                 'create' => 'material-requests.create',
                 'store'  => 'material-requests.store',
+                'update' => 'material-requests.update',
+                'destroy' => 'material-requests.destroy',
             ]);
     });
 

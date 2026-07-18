@@ -74,7 +74,7 @@ class MaterialRequestController extends Controller
                 // A. Simpan Data Induk (Header)
                 $materialRequest = MaterialRequest::create([
                     'business_unit_id' => $request->business_unit_id,
-                    'status' => 'pending',
+                    'status' => 'draft',
                     'created_by' => Auth::id(),
                 ]);
 
@@ -102,7 +102,7 @@ class MaterialRequestController extends Controller
     }
 
     // 4. Menampilkan Detail 1 Pengajuan
-    public function show($unit,$id)
+    public function show($unit, $id)
     {
         $materialRequest = MaterialRequest::with(['businessUnit', 'items'])
             ->where('id', $id)
@@ -110,6 +110,27 @@ class MaterialRequestController extends Controller
 
         return view('operator.material_requests.show', compact('materialRequest'));
     }
+
+    // 5. Mengembalikan status ke DRAFT
+    public function setToDraft(Request $request, $unit, $material_request)
+    {
+        $materialRequest = MaterialRequest::where('id', $material_request)
+            ->where('business_unit_id', $unit)
+            ->firstOrFail();
+
+
+        // Proteksi: Hanya status 'pending' yang bisa diubah
+        if ($materialRequest->status !== 'pending') {
+            return back()->with('error', 'Hanya pengajuan berstatus "Menunggu Persetujuan" yang dapat diubah kembali ke draf.');
+        }
+
+        $materialRequest->update(['status' => 'draft']);
+
+        // Redirect ke halaman edit agar operator bisa langsung memperbaiki
+        return redirect()->route('operator.material-requests.edit', ['unit' => $unit, 'material_request' => $material_request])
+            ->with('success', 'Pengajuan telah dikembalikan ke draf. Silakan lakukan perubahan yang diperlukan.');
+    }
+
 
     public function storeMasterMaterialAjax(Request $request)
     {
@@ -143,5 +164,118 @@ class MaterialRequestController extends Controller
                 'message' => 'Terjadi kesalahan server: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    public function edit($unit, $material_request)
+    {
+        // 1. Ambil data material request beserta items dan business unit-nya
+        $materialRequest = MaterialRequest::with(['items', 'businessUnit'])
+            ->where('id', $material_request)
+            ->where('business_unit_id', $unit)
+            ->firstOrFail();
+
+
+        // 3. Proteksi: Hanya status 'draft' yang bisa diupdate
+        if ($materialRequest->status !== 'draft') {
+            return redirect()->route('operator.material-requests.index', ['unit' => $unit])
+                ->with('error', 'Hanya pengajuan berstatus "Draf" yang dapat diubah.');
+        }
+
+        // 4. Siapkan data items. 
+        // Menggunakan old('items') agar jika ada error validasi saat submit, data yang diketik tidak hilang.
+        $formattedItems = old('items', $materialRequest->items->map(function ($item) {
+            return [
+                'item_name' => $item->item_name,
+                'specification' => $item->specification,
+                'qty' => (int) $item->qty,
+                'unit' => $item->unit,
+                'unit_price' => (int) $item->unit_price,
+                'reference_link' => $item->reference_link ?? '',
+            ];
+        })->toArray());
+
+        // Sesuaikan 'operator.material-requests.edit' dengan lokasi path view blade Anda
+        return view('operator.material_requests.edit', compact('materialRequest', 'formattedItems'));
+    }
+
+    public function update(Request $request, $unit, $material_request)
+    {
+        $materialRequest = MaterialRequest::where('id', $material_request)
+            ->where('business_unit_id', $unit)
+            ->firstOrFail();
+
+        // Proteksi: Hanya pembuatnya yang bisa mengubah
+        //abort_unless($materialRequest->created_by === Auth::id(), 403, 'Anda tidak memiliki izin untuk mengubah pengajuan ini.');
+
+        // Proteksi: Hanya status 'draft' yang bisa diupdate
+        if ($materialRequest->status !== 'draft') {
+            return redirect()->route('operator.material-requests.index', ['unit' => $unit])
+                ->with('error', 'Hanya pengajuan berstatus "Draf" yang dapat diubah.');
+        }
+
+        // Validasi input
+        $request->validate([
+            'items' => 'required|array|min:1',
+            'items.*.item_name' => 'required|string|max:255',
+            'items.*.specification' => 'nullable|string',
+            'items.*.qty' => 'required|integer|min:1',
+            'items.*.unit' => 'required|string|max:50',
+            'items.*.unit_price' => 'required|integer|min:0',
+            'items.*.reference_link' => 'nullable|url',
+        ]);
+
+        try {
+            DB::transaction(function () use ($request, $materialRequest) {
+                // 1. Hapus semua item lama yang terkait dengan pengajuan ini
+                $materialRequest->items()->delete();
+
+                // 2. Masukkan kembali item yang baru dari form
+                foreach ($request->items as $item) {
+                    $totalPrice = $item['qty'] * $item['unit_price'];
+                    $materialRequest->items()->create(array_merge($item, ['total_price' => $totalPrice]));
+                }
+
+                // 3. Update status pengajuan kembali ke 'pending'
+                $materialRequest->update(['status' => 'draft']);
+            });
+
+            // Perbaikan parameter URL route: pastikan memanggil parameter route yang sesuai (biasanya material_request)
+            return redirect()->route('operator.material-requests.show', [
+                'unit' => $unit,
+                'material_request' => $materialRequest->id
+            ])->with('success', 'Pengajuan berhasil diperbarui dan dikirim ulang untuk persetujuan.');
+        } catch (\Exception $e) {
+            return back()->withInput()->with('error', 'Terjadi kesalahan sistem saat memperbarui: ' . $e->getMessage());
+        }
+    }
+
+    public function submit(Request $request, $unit, $id)
+    {
+        // 1. Ambil data pengajuan
+        $materialRequest = MaterialRequest::with('items')
+            ->where('id', $id)
+            ->where('business_unit_id', $unit)
+            ->firstOrFail();
+
+        // 2. Proteksi Akses: Hanya pembuatnya yang bisa mengajukan
+        abort_unless($materialRequest->created_by === Auth::id(), 403, 'Anda tidak memiliki izin.');
+
+        // 3. Validasi Status: Pastikan statusnya masih draft
+        if ($materialRequest->status !== 'draft') {
+            return back()->with('error', 'Hanya pengajuan draf yang dapat diajukan.');
+        }
+
+        // 4. Validasi Item: Cegah user mengajukan form yang kosong (tanpa barang)
+        if ($materialRequest->items->count() === 0) {
+            return back()->with('error', 'Tidak bisa mengajukan pengajuan kosong. Silakan tambahkan item barang terlebih dahulu melalui tombol Edit.');
+        }
+
+        // 5. Update status menjadi pending
+        $materialRequest->update([
+            'status' => 'pending'
+        ]);
+
+        // 6. Redirect kembali ke halaman show dengan pesan sukses
+        return back()->with('success', 'Berhasil! Pengajuan belanja bahan telah dikirim dan menunggu persetujuan Ketua Gugus.');
     }
 }

@@ -95,6 +95,11 @@
                                             class="inline-flex items-center px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest bg-amber-50 border border-amber-200 text-amber-700 shadow-sm">
                                             <i class="ph-fill ph-clock mr-1.5 text-xs"></i> Menunggu
                                         </span>
+                                    @elseif($request->status === 'draft')
+                                        <span
+                                            class="inline-flex items-center px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest bg-red-50 border border-red-200 text-red-700 shadow-sm">
+                                            <i class="ph-fill ph-check-circle mr-1.5 text-xs"></i> Draft
+                                        </span>
                                     @elseif($request->status === 'approved')
                                         <span
                                             class="inline-flex items-center px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest bg-emerald-50 border border-emerald-200 text-emerald-700 shadow-sm">
