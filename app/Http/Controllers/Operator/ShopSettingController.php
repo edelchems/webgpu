@@ -3,19 +3,14 @@
 namespace App\Http\Controllers\Operator;
 
 use App\Http\Controllers\Controller;
-
 use App\Models\BusinessUnit;
 use Illuminate\Http\Request;
 
 class ShopSettingController extends Controller
 {
-    // Tangkap data model BusinessUnit langsung dari URL
     public function edit(BusinessUnit $unit)
     {
         // PROTEKSI KEAMANAN PENTING:
-        // Pastikan operator yang sedang login BENAR-BENAR berhak mengelola unit ini.
-        // Asumsi: Relasi antara user dan business_unit diatur lewat fungsi 'businessUnits'
-        // Jika Anda memakai relasi belongsToMany atau hasMany:
         /*
         $isAuthorized = auth()->user()->businessUnits->contains($unit->id);
         if (!$isAuthorized) {
@@ -23,25 +18,37 @@ class ShopSettingController extends Controller
         }
         */
 
-        return view('operator.shop.settings', compact('unit'));
+        // --- TAMBAHAN UNTUK FITUR PETA ---
+        $lat = $unit->latitude ?? '';
+        $lng = $unit->longitude ?? '';
+
+        // Asumsi limit map (Bisa Anda sesuaikan dengan logic kuota operator jika ada)
+        $canUseMap = true;
+        $todayUsage = 0;
+        $monthUsage = 0;
+        // ---------------------------------
+
+        return view('operator.shop.settings', compact('unit', 'lat', 'lng', 'canUseMap', 'todayUsage', 'monthUsage'));
     }
 
-    // Tangkap juga data BusinessUnit di fungsi update
-    public function update(Request $request, BusinessUnit $unit)
+   public function update(Request $request, BusinessUnit $unit)
     {
-        // Proteksi keamanan (Opsional jika sudah dibungkus middleware)
-
         $validated = $request->validate([
             'is_manual_open' => 'required|boolean',
             'store_phone' => 'nullable|string|max:20',
 
-            // Validasi Alamat Baru
+            // Validasi Alamat
             'store_address' => 'nullable|string|max:500',
             'store_province' => 'nullable|string|max:100',
             'store_city' => 'nullable|string|max:100',
             'store_district' => 'nullable|string|max:100',
             'store_postal_code' => 'nullable|string|max:20',
-            'store_map_link' => 'nullable|url|max:1000',
+            
+            // store_map_link dihapus dari sini karena akan di-generate otomatis
+
+            // --- KORDINAT BARU ---
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
 
             // Validasi Jadwal Harian (Array)
             'operating_hours' => 'nullable|array',
@@ -51,12 +58,18 @@ class ShopSettingController extends Controller
             'is_cod_enabled' => 'required|boolean',
         ]);
 
-        // Proses Rakit Jadwal Harian (Senin - Minggu)
+        // 1. OTOMATISASI LINK GOOGLE MAPS
+        if (!empty($validated['latitude']) && !empty($validated['longitude'])) {
+            $validated['store_map_link'] = "https://www.google.com/maps?q=" . $validated['latitude'] . "," . $validated['longitude'];
+        } else {
+            $validated['store_map_link'] = null;
+        }
+
+        // 2. Proses Rakit Jadwal Harian (Senin - Minggu)
         $schedule = [];
         $days = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu', 'minggu'];
 
         foreach ($days as $day) {
-            // Cek apakah checkbox "Buka" dicentang untuk hari ini
             $isOpen = $request->has("operating_hours.{$day}.is_open");
 
             $schedule[$day] = [
@@ -66,13 +79,11 @@ class ShopSettingController extends Controller
             ];
         }
 
-        // Timpa array hasil rakitan ke dalam data yang divalidasi
         $validated['operating_hours'] = $schedule;
 
-        // Simpan ke database
+        // 3. Simpan ke database
         $unit->update($validated);
 
-        
-        return back()->with('success', 'Pengaturan toko dan jadwal operasional berhasil diperbarui!');
+        return back()->with('success', 'Pengaturan toko dan lokasi berhasil diperbarui!');
     }
 }

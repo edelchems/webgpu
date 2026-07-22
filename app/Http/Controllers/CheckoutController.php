@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use App\Models\PaymentMethod;
 use Midtrans\Config;
 use Midtrans\Snap;
+use App\Services\PaymentService;
 
 class CheckoutController extends Controller
 {
@@ -56,10 +57,21 @@ class CheckoutController extends Controller
         // Cari alamat utama, jika tidak ada, ambil yang pertama kali didaftarkan
         $primaryAddress = $addresses->where('is_primary', true)->first() ?? $addresses->first();
 
-
         $subtotal = $carts->sum(function ($cart) {
             return $cart->product_data['price'] * $cart->quantity;
         });
+
+        // =========================================================================
+        // --- TAMBAHAN UNTUK PENGIRIMAN (BITESHIP) ---
+        // Hitung total berat barang (asumsi default 1000 gram / 1kg per item jika kosong)
+        $totalWeight = $carts->sum(function ($cart) {
+            $weight = $cart->product->weight ?? 1000;
+            return $weight * $cart->quantity;
+        });
+
+        // Ambil ID Unit Usaha (Sebagai Origin pengiriman)
+        $businessUnitId = $carts->first()->product->business_unit_id ?? null;
+        // =========================================================================
 
         // 1. AMBIL VARIABEL DARI .ENV
         $shippingDefault = env('SHIPPING_COST_DEFAULT', 1000);
@@ -67,8 +79,10 @@ class CheckoutController extends Controller
         $adminFeeMax = env('ADMIN_FEE_MAX', 5000);
         $ppnPercent = env('PPN_PERCENTAGE', 12);
 
-        // 2. HITUNG ONGKOS KIRIM
-        $shippingCost = ($primaryAddress && $hasPhysicalProduct) ? $shippingDefault : 0;
+        // 2. HITUNG ONGKOS KIRIM 
+        // Ongkir di set 0 di backend, karena nominal aslinya akan ditarik via AJAX Alpine.js
+        // Kode lama: $shippingCost = ($primaryAddress && $hasPhysicalProduct) ? $shippingDefault : 0;
+        $shippingCost = 0;
 
         // 3. HITUNG BIAYA ADMIN APLIKASI (5% dari harga barang, maksimal 5000)
         $calculatedAdminFee = ($subtotal * $adminFeePercent) / 100;
@@ -79,7 +93,7 @@ class CheckoutController extends Controller
 
         $paymentMethods = PaymentMethod::where('is_active', true)->get();
 
-        // 4. Kirim variabel baru ($isCodAvailable & $hasPhysicalProduct) ke view[cite: 1]
+        // 4. Kirim variabel ke view
         return view('checkout.index', compact(
             'carts',
             'primaryAddress',
@@ -88,12 +102,15 @@ class CheckoutController extends Controller
             'grandTotal',
             'selectedItems',
             'addresses',
-            'isCodAvailable',    // Variabel baru
-            'hasPhysicalProduct', // Variabel baru
-            'paymentMethods',     // Variabel baru
+            'isCodAvailable',
+            'hasPhysicalProduct',
+            'paymentMethods',
             'adminFee',
             'adminFeePercent',
-            'ppnPercent'
+            'ppnPercent',
+            // --- TAMBAHAN VARIABEL PENGIRIMAN ---
+            'totalWeight',
+            'businessUnitId'
         ));
     }
 
@@ -109,7 +126,9 @@ class CheckoutController extends Controller
         $request->validate([
             'selected_items' => 'required|array',
             'payment_method' => 'required|string',
-            'address_id' => 'nullable|exists:addresses,id'
+            'address_id' => 'nullable|exists:addresses,id',
+            // --- TAMBAHAN UNTUK PENGIRIMAN (Data Kurir JSON) ---
+            'selected_courier' => 'nullable|string'
         ]);
 
         // 2. Tarik Data Keranjang yang Valid (Hanya yang sudah Fix Harganya)
@@ -137,7 +156,27 @@ class CheckoutController extends Controller
             return $cart->product_data['price'] * $cart->quantity;
         });
 
-        $shippingCost = ($hasPhysicalProduct && $request->address_id) ? env('SHIPPING_COST_DEFAULT', 1000) : 0;
+
+        // =========================================================================
+        // --- TAMBAHAN LOGIKA ONGKOS KIRIM DINAMIS ---
+        $courierName = null;
+        $courierService = null;
+        $shippingCost = 0;
+
+        if ($hasPhysicalProduct && $request->address_id) {
+            if ($request->selected_courier) {
+                // Decode JSON kurir dari Frontend (Alpine.js)
+                $courierData = json_decode($request->selected_courier, true);
+                $shippingCost = (int) $courierData['price'];
+                $courierName = $courierData['courier_name'] ?? 'Kurir';
+                $courierService = $courierData['courier_service_name'] ?? 'Reguler';
+            } else {
+                // Mencegah submit jika wajib dikirim tapi kurir belum dipilih
+                return redirect()->back()->with('error', 'Silakan pilih kurir pengiriman.');
+            }
+        }
+        // =========================================================================
+
 
         // Hitung Admin Fee
         $adminFeePercent = env('ADMIN_FEE_PERCENTAGE', 5);
@@ -209,6 +248,12 @@ class CheckoutController extends Controller
                 'payment_method' => $request->payment_method,
                 'invoice_number' => 'INV-' . date('Ymd') . '-' . mt_rand(1000, 9999),
 
+                // ==========================================
+                // --- TAMBAHAN DATA KURIR KE DATABASE ---
+                'courier_name' => $courierName,
+                'courier_service' => $courierService,
+                // ==========================================
+
                 // Rincian Biaya
                 'subtotal' => $subtotal,
                 'shipping_cost' => $shippingCost,
@@ -257,30 +302,8 @@ class CheckoutController extends Controller
             \Midtrans\Config::$isSanitized = true;
             \Midtrans\Config::$is3ds = true;
 
-            $methodName = strtolower($request->payment_method);
-            $enabledPayments = [];
-
-            if (str_contains($methodName, 'qris')) {
-                $enabledPayments = ['other_qris'];
-            } elseif (str_contains($methodName, 'bca')) {
-                $enabledPayments = ['bca_va'];
-            } elseif (str_contains($methodName, 'bri')) {
-                $enabledPayments = ['bri_va'];
-            } elseif (str_contains($methodName, 'bni')) {
-                $enabledPayments = ['bni_va'];
-            } elseif (str_contains($methodName, 'mandiri')) {
-                $enabledPayments = ['echannel'];
-            } elseif (str_contains($methodName, 'permata')) {
-                $enabledPayments = ['permata_va'];
-            } elseif (str_contains($methodName, 'gopay')) {
-                $enabledPayments = ['gopay'];
-            } elseif (str_contains($methodName, 'shopeepay')) {
-                $enabledPayments = ['shopeepay'];
-            } elseif (str_contains($methodName, 'kredit') || str_contains($methodName, 'credit')) {
-                $enabledPayments = ['credit_card'];
-            } else {
-                $enabledPayments = ['bank_transfer'];
-            }
+            // --- MENGGUNAKAN PAYMENT SERVICE ---
+            $enabledPayments = PaymentService::getMidtransEnabledPayments($request->payment_method);
 
             $namaUnitUsaha = $carts->pluck('product_data.business_unit_name')->filter()->unique()->implode(', ');
             $namaUnitUsaha = empty($namaUnitUsaha) ? 'Gugus Pengelola Usaha FTK' : $namaUnitUsaha;
@@ -306,7 +329,8 @@ class CheckoutController extends Controller
                     'id' => 'FEE-SHIP',
                     'price' => (int) $shippingCost,
                     'quantity' => 1,
-                    'name' => 'Ongkos Kirim'
+                    // Tambahkan keterangan nama kurir di Midtrans
+                    'name' => substr('Ongkos Kirim ' . $courierName, 0, 50)
                 ];
             }
             if ($adminFee > 0) {

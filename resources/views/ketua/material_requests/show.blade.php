@@ -45,6 +45,9 @@
                     @elseif($materialRequest->status === 'approved')
                         <span
                             class="inline-block px-3 py-1 bg-emerald-100 text-emerald-700 text-xs font-black uppercase tracking-widest rounded-md">Disetujui</span>
+                    @elseif($materialRequest->status === 'draft')
+                        <span
+                            class="inline-block px-3 py-1 bg-orange-100 text-orange-700 text-xs font-black uppercase tracking-widest rounded-md">Draft</span>
                     @else
                         <span
                             class="inline-block px-3 py-1 bg-rose-100 text-rose-700 text-xs font-black uppercase tracking-widest rounded-md">Ditolak</span>

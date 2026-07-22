@@ -105,6 +105,11 @@
                                             class="inline-flex items-center px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest bg-emerald-50 border border-emerald-100 text-emerald-600">
                                             <i class="ph-fill ph-check-circle mr-1.5 text-xs"></i> Disetujui
                                         </span>
+                                    @elseif($req->status === 'draft')
+                                        <span
+                                            class="inline-flex items-center px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest bg-orange-50 border border-orange-100 text-orange-600">
+                                            <i class="ph-fill ph-clipboard mr-1.5 text-xs"></i> Draft
+                                        </span>
                                     @elseif($req->status === 'rejected')
                                         <span
                                             class="inline-flex items-center px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest bg-rose-50 border border-rose-100 text-rose-600">

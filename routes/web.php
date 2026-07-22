@@ -27,7 +27,7 @@ use App\Http\Controllers\Operator\StaffController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Operator\MaterialRequestController;
 use App\Http\Controllers\Ketua\GugusFinanceController;
-
+use App\Http\Controllers\CheckShipmentController;
 
 // Halaman Login Khusus (Stand-alone Page)
 Route::get('/login', function () {
@@ -44,6 +44,9 @@ Route::get('/toko/{unit}/{slug?}', [ShopController::class, 'show'])->name('shop.
 
 
 Route::middleware(['auth'])->group(function () {
+    Route::post('/shipment/check-rates', [CheckShipmentController::class, 'checkRates'])
+        ->name('shipment.checkRates');
+        
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard.index');
 
     Route::get('/dashboard/kasir', [DashboardController::class, 'kasirDashboard'])->name('dashboard.kasir');
