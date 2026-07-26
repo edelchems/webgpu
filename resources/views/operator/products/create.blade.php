@@ -429,23 +429,42 @@
                         </div>
                     </div>
 
+                    
                     <div>
                         <label class="relative flex items-center cursor-pointer w-full justify-between p-4 border border-slate-100 rounded-xl hover:bg-slate-50 transition-colors">
                             <span class="text-xs font-bold text-slate-700">Produk ini berupa Jasa</span>
-                            <input type="hidden" name="is_service" value="0">
-                            <input type="checkbox" name="is_service" value="1" x-model="isService" class="sr-only peer">
-                            <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[18px] after:right-[18px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+
+                            <div class="relative inline-flex items-center cursor-pointer">
+                                <input type="hidden" name="is_service" value="0">
+                                <input type="checkbox" name="is_service" value="1" x-model="isService" class="sr-only peer">
+                                <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                            </div>
                         </label>
                     </div>
 
-                    <div x-show="isService" x-cloak x-transition class="p-4 bg-amber-50/30 rounded-2xl border border-amber-100">
-                        <label class="block text-[10px] font-black text-amber-900 uppercase tracking-widest mb-2">Durasi Pengerjaan / Sesi</label>
-                        <div class="relative">
-                            <input type="number" name="duration_minutes" value="{{ old('duration_minutes') }}" min="5" placeholder="Cth: 45" class="w-full pl-4 pr-16 py-2.5 bg-white border border-amber-200 rounded-xl text-sm font-bold text-slate-700 focus:ring-2 focus:ring-amber-500/20 outline-none">
-                            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Menit</span>
+
+                    <div x-show="isService" x-cloak x-transition class="p-4 bg-amber-50/30 rounded-2xl border border-amber-400">
+                        <div>
+                            <label class="relative flex items-center cursor-pointer w-full justify-between p-4 border border-slate-100 rounded-xl hover:bg-slate-50 transition-colors">
+                                <span class="text-xs font-bold text-slate-700">Harus Reservasi</span>
+
+                                <div class="relative inline-flex items-center cursor-pointer">
+                                    <input type="hidden" name="need_reservation" value="0">
+                                    <input type="checkbox" name="need_reservation" value="1" x-model="needReservation" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                                </div>
+                            </label>
                         </div>
-                        <p class="text-[9px] text-amber-700 mt-2 font-medium">Berapa lama estimasi waktu yang dihabiskan untuk melayani satu pelanggan.</p>
-                        @error('duration_minutes') <p class="text-red-500 text-[10px] mt-1">{{ $message }}</p> @enderror
+                        
+                        <div x-show="needReservation" x-cloak x-transition class="mt-4">
+                            <label class="block text-[10px] font-black text-amber-900 uppercase tracking-widest mb-2">Durasi Pengerjaan / Sesi</label>
+                            <div class="relative">
+                                <input type="number" name="duration_minutes" value="{{ old('duration_minutes') }}" min="5" placeholder="Cth: 45" class="w-full pl-4 pr-16 py-2.5 bg-white border border-amber-200 rounded-xl text-sm font-bold text-slate-700 focus:ring-2 focus:ring-amber-500/20 outline-none">
+                                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Menit</span>
+                            </div>
+                            <p class="text-[9px] text-amber-700 mt-2 font-medium">Berapa lama estimasi waktu yang dihabiskan untuk melayani satu pelanggan.</p>
+                            @error('duration_minutes') <p class="text-red-500 text-[10px] mt-1">{{ $message }}</p> @enderror
+                        </div>
                     </div>
                 </div>
             </div>
@@ -553,6 +572,7 @@
             , onlineAvailability: @json(old('can_be_ordered_online', '1'))
             , deliveryMethod: @json(old('delivery_method', 'shipping'))
             , isService: @json((bool) old('is_service', false))
+            , needReservation: @json((bool) old('need_reservation', false))
             , isSinglePriceRange: false
             , hasVariations: false
             , variations: [{

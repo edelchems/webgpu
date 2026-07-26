@@ -76,6 +76,8 @@ return $item->product_data['business_unit_name'] ?? 'Lainnya';
                     $isAvailable = $item->product && $item->product->status === 'Tersedia' && $stock > 0;
                     $isService = $item->product->is_service ?? false;
 
+                    $needReservation = $isService && ($item->reservation_date === null || $item->reservation_time === null);
+
                     // Penarikan Gambar Multi-Image & Fallback
                     $imagePath = $productData['image_path'] ?? null;
                     if (empty($imagePath) && $item->product) {
@@ -141,9 +143,9 @@ return $item->product_data['business_unit_name'] ?? 'Lainnya';
                                     </template>
 
                                     <!-- INFO RESERVASI & CATATAN (Mobile) -->
-                                    @if($isService || !empty($item->note))
+                                    @if($needReservation || !empty($item->note))
                                     <div class="mt-2 flex flex-col gap-2">
-                                        @if($isService)
+                                        @if($needReservation)
                                         <div class="flex items-start gap-1.5 bg-amber-50 border border-amber-100 p-2 rounded-lg w-fit">
                                             <i class="ph-bold ph-calendar-plus text-amber-500 text-sm mt-0.5"></i>
                                             <div>
@@ -198,7 +200,7 @@ return $item->product_data['business_unit_name'] ?? 'Lainnya';
                                 @endif
 
                                 <!-- INFO RESERVASI & CATATAN (Desktop) -->
-                                @if($isService || !empty($item->note))
+                                @if($needReservation || !empty($item->note))
                                 <div class="mt-3 flex flex-col gap-2">
                                     @if($isService)
                                     <div class="flex items-start gap-2 bg-amber-50 border border-amber-100 p-2.5 rounded-xl w-fit">

@@ -88,8 +88,9 @@ class UnitProductController extends Controller
 
             // Validasi Jasa & Reservasi
             'is_service' => 'nullable|boolean',
-            'duration_minutes' => 'nullable|required_if:is_service,1|integer|min:5',
-            'reward_points' => 'nullable|numeric|min:0'
+            'duration_minutes' => 'nullable|required_if:need_reservation,1|integer|min:5',
+            'reward_points' => 'nullable|numeric|min:0',
+            'need_reservation' => 'nullable|boolean',
         ]);
 
         $hasVariations = $request->boolean('has_variations');
@@ -181,7 +182,7 @@ class UnitProductController extends Controller
 
             // Pembersihan Data Reservasi & Jasa
             $isService = $request->boolean('is_service');
-            $durationMinutes = $isService ? $request->duration_minutes : null;
+
 
             // B. Simpan Produk Utama
             $product = Product::create([
@@ -213,7 +214,8 @@ class UnitProductController extends Controller
                 'pickup_location' => $request->input('pickup_location', null),
 
                 'is_service' => $isService,
-                'duration_minutes' => $durationMinutes,
+                'need_reservation' => $request->boolean('need_reservation'),
+                'duration_minutes' => $request->duration_minutes,
                 'reward_points' => $request->reward_points ?? 0,
             ]);
 
@@ -479,7 +481,8 @@ class UnitProductController extends Controller
 
             // Jasa & Reservasi
             'is_service' => 'nullable|boolean',
-            'duration_minutes' => 'nullable|required_if:is_service,1|integer|min:5',
+            'need_reservation' => 'nullable|boolean',
+            'duration_minutes' => 'nullable|required_if:need_reservation,1|integer|min:5',
 
             // Multi-Gambar
             'images.*' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
@@ -518,6 +521,7 @@ class UnitProductController extends Controller
         DB::beginTransaction();
         try {
             $isService = $request->boolean('is_service');
+            $needReservation = $request->boolean('need_reservation');
 
             // 4. Persiapkan data dasar yang akan diupdate
             $updateData = [
@@ -539,9 +543,12 @@ class UnitProductController extends Controller
                 'preorder_date' => $request->input('preorder_date', null),
 
                 'is_service' => $isService,
-                'duration_minutes' => $isService ? $request->input('duration_minutes', null) : null,
                 'reward_points' => $request->reward_points ?? 0,
+                'need_reservation' => $needReservation,
+                'duration_minutes' => $needReservation ? $request->input('duration_minutes', null) : null,
+
             ];
+
 
             // MANAJEMEN DATA PRE-ORDER (Pembersihan)
             if (empty($updateData['is_preorder'])) {

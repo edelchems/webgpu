@@ -274,6 +274,151 @@
             </div>
         </div>
     </div>
+
+    <!-- ========================================== -->
+    <!-- BAGIAN 2: PENGATURAN PENGIRIMAN TOKO       -->
+    <!-- ========================================== -->
+    <div class="max-w-6xl mx-auto px-4 pb-12">
+        <hr class="border-slate-200 mb-8 mt-4">
+        
+        <div class="mb-6">
+            <h2 class="text-2xl font-black text-slate-800">Pengaturan Pengiriman Toko</h2>
+            <p class="text-slate-500 text-sm mt-1">Kelola jarak maksimal dan tarif per-kilometer jika Anda menggunakan kurir sendiri.</p>
+        </div>
+
+        <!-- Notifikasi Khusus Pengiriman -->
+        @if (session('delivery_success'))
+            <div class="bg-emerald-50 text-emerald-700 p-4 rounded-xl border border-emerald-200 font-bold mb-6 flex items-center gap-2">
+                <i class="ph-fill ph-check-circle text-xl"></i> {{ session('delivery_success') }}
+            </div>
+        @endif
+
+        <form action="{{ route('operator.business-unit.delivery.update', $unit->id) }}" method="POST"
+            x-data="{
+                isDeliveryActive: {{ $unit->is_store_delivery_active ? 'true' : 'false' }},
+                rates: {{ $unit->deliveryRates && $unit->deliveryRates->count() > 0 ? json_encode($unit->deliveryRates) : '[{ min_distance: \'\', max_distance: \'\', price: \'\' }]' }},
+            
+                addRate() {
+                    this.rates.push({ min_distance: '', max_distance: '', price: '' });
+                },
+                removeRate(index) {
+                    this.rates.splice(index, 1);
+                }
+            }">
+            @csrf
+            @method('PUT')
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Kolom Kiri -->
+                <div class="lg:col-span-1 space-y-6">
+                    <div class="p-6 bg-slate-50 border border-slate-200 rounded-2xl">
+                        <h3 class="font-black text-slate-800 flex items-center gap-2 mb-2">
+                            <i class="ph-bold ph-moped text-xl"></i> Kurir Internal
+                        </h3>
+                        <p class="text-sm text-slate-600 leading-relaxed">
+                            Aktifkan fitur ini jika Anda memiliki kurir toko sendiri. Sistem akan menghitung ongkos kirim secara otomatis berdasarkan jarak garis lurus (Haversine) dari titik koordinat toko ke lokasi pembeli.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Kolom Kanan -->
+                <div class="lg:col-span-2 space-y-6">
+                    
+                    <!-- Box Status Pengiriman -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="mb-4">
+                            <label class="flex items-center space-x-3 cursor-pointer p-4 border border-slate-200 rounded-xl hover:bg-slate-50 transition" :class="isDeliveryActive ? 'bg-indigo-50/50 border-indigo-200' : ''">
+                                <input type="checkbox" name="is_store_delivery_active" value="1" x-model="isDeliveryActive"
+                                    class="w-5 h-5 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500">
+                                <div>
+                                    <span class="block text-slate-800 font-bold">Aktifkan Pengiriman Kurir Toko</span>
+                                    <span class="block text-xs text-slate-500 mt-0.5">Toko melayani pengantaran pesanan secara mandiri.</span>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div class="mt-4" x-show="isDeliveryActive" x-cloak>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Maksimal Jarak Pengiriman (Km)</label>
+                            <input type="number" step="0.01" name="max_delivery_distance"
+                                value="{{ old('max_delivery_distance', $unit->max_delivery_distance) }}"
+                                class="w-full md:w-1/2 px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-bold text-slate-800" 
+                                placeholder="Contoh: 15">
+                            @error('max_delivery_distance')
+                                <span class="text-rose-500 text-xs mt-1 block font-medium">{{ $message }}</span>
+                            @enderror
+                        </div>
+                    </div>
+
+                    <!-- Box Tarif -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm" x-show="isDeliveryActive" x-cloak>
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+                            <div>
+                                <h3 class="text-lg font-black text-slate-800">Tarif Berdasarkan Jarak</h3>
+                                <p class="text-xs text-slate-500 mt-1">Pastikan Jarak Maksimal lebih besar dari Jarak Minimal.</p>
+                            </div>
+                            <button type="button" @click="addRate"
+                                class="bg-indigo-100 text-indigo-700 font-bold px-4 py-2 rounded-lg text-sm hover:bg-indigo-200 transition-colors flex items-center gap-2">
+                                <i class="ph-bold ph-plus"></i> Tambah Tarif
+                            </button>
+                        </div>
+
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full text-left border-collapse min-w-[500px]">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200">
+                                        <th class="p-3 text-xs font-bold text-slate-500 uppercase">Jarak Minimal (Km)</th>
+                                        <th class="p-3 text-xs font-bold text-slate-500 uppercase">Jarak Maksimal (Km)</th>
+                                        <th class="p-3 text-xs font-bold text-slate-500 uppercase">Tarif (Rp)</th>
+                                        <th class="p-3 text-xs font-bold text-slate-500 uppercase text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="(rate, index) in rates" :key="index">
+                                        <tr class="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                                            <td class="p-3">
+                                                <input type="number" step="0.01" required
+                                                    x-bind:name="'rates[' + index + '][min_distance]'" x-model="rate.min_distance"
+                                                    class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium" placeholder="0">
+                                            </td>
+                                            <td class="p-3">
+                                                <input type="number" step="0.01" required
+                                                    x-bind:name="'rates[' + index + '][max_distance]'" x-model="rate.max_distance"
+                                                    class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium" placeholder="1.5">
+                                            </td>
+                                            <td class="p-3">
+                                                <input type="number" required x-bind:name="'rates[' + index + '][price]'"
+                                                    x-model="rate.price" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium"
+                                                    placeholder="5000">
+                                            </td>
+                                            <td class="p-3 text-center">
+                                                <button type="button" @click="removeRate(index)"
+                                                    class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50 transition-colors">
+                                                    <i class="ph-bold ph-trash text-lg"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                        @if ($errors->has('rates.*'))
+                            <div class="mt-4 p-3 bg-rose-50 text-rose-700 text-sm font-bold rounded-lg border border-rose-200">
+                                Terdapat kesalahan pada input tarif (Cek kembali jarak min & max).
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="flex justify-end pt-4">
+                        <button type="submit" class="px-10 py-4 bg-indigo-600 text-white font-black rounded-xl hover:bg-indigo-700 shadow-lg shadow-indigo-200 transition-all transform hover:-translate-y-0.5 flex items-center gap-2">
+                            <i class="ph-bold ph-moped text-lg"></i> Simpan Tarif Pengiriman
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+        </form>
+    </div>
+
 @endsection
 
 @section('scripts')

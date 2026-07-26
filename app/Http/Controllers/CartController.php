@@ -35,7 +35,7 @@ class CartController extends Controller
         }
 
         // Cek apakah produk ini jasa, jika ya, PASTIKAN tanggal diisi!
-        if ($product->is_service && (!$request->reservation_date || !$request->reservation_time)) {
+        if ($product->need_reservation && (!$request->reservation_date || !$request->reservation_time)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Tanggal dan jam reservasi wajib diisi untuk layanan ini!'
@@ -124,7 +124,7 @@ class CartController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => $product->is_service ? 'Jadwal berhasil ditambahkan ke keranjang!' : 'Produk berhasil ditambahkan ke keranjang!',
+            'message' => $product->is_service ? 'Jasa/Barang berhasil ditambahkan ke keranjang!' : 'Produk berhasil ditambahkan ke keranjang!',
             'cart_count' => $cartCount
         ]);
     }

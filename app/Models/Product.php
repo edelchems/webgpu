@@ -122,6 +122,7 @@ class Product extends Model
         'can_be_ordered_online' => 'integer',
         'is_preorder' => 'boolean',
         'is_price_range' => 'boolean',
+        'need_reservation' => 'boolean',
     ];
 
     public function images()

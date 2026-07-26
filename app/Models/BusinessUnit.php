@@ -19,6 +19,8 @@ class BusinessUnit extends Model
             'is_active' => 'boolean',
             'faqs' => 'array',
             'operating_hours' => 'array',
+            'is_store_delivery_active' => 'boolean',
+            'max_delivery_distance' => 'decimal:3',
         ];
     }
 
@@ -151,5 +153,11 @@ class BusinessUnit extends Model
                 'created_by' => $userId,
             ]);
         });
+    }
+
+    // Relasi One-to-Many ke Tarif Pengiriman
+    public function deliveryRates()
+    {
+        return $this->hasMany(StoreDeliveryRate::class);
     }
 }

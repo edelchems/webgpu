@@ -28,6 +28,9 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Operator\MaterialRequestController;
 use App\Http\Controllers\Ketua\GugusFinanceController;
 use App\Http\Controllers\CheckShipmentController;
+use App\Http\Controllers\Operator\StoreDeliverySettingController;
+
+
 
 // Halaman Login Khusus (Stand-alone Page)
 Route::get('/login', function () {
@@ -46,7 +49,7 @@ Route::get('/toko/{unit}/{slug?}', [ShopController::class, 'show'])->name('shop.
 Route::middleware(['auth'])->group(function () {
     Route::post('/shipment/check-rates', [CheckShipmentController::class, 'checkRates'])
         ->name('shipment.checkRates');
-        
+
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard.index');
 
     Route::get('/dashboard/kasir', [DashboardController::class, 'kasirDashboard'])->name('dashboard.kasir');
@@ -261,6 +264,8 @@ Route::middleware(['auth', 'role:operator'])->prefix('operator')->name('operator
         Route::post('/finance/expense', [App\Http\Controllers\Operator\UnitFinanceController::class, 'storeExpense'])->name('finance.expense');
         Route::post('/finance/repay', [App\Http\Controllers\Operator\UnitFinanceController::class, 'repayInduk'])->name('finance.repay');
     });
+
+    Route::put('/business-units/{id}/delivery-settings', [StoreDeliverySettingController::class, 'update'])->name('business-unit.delivery.update');
 });
 
 Route::prefix('ketua')->middleware(['auth', 'chairman.active'])->group(function () {

@@ -252,7 +252,7 @@
                     </template>
 
                     <!-- FITUR BARU: BLOK RESERVASI (JASA) -->
-                    @if($product->is_service)
+                    @if($product->need_reservation)
                     <div class="mb-8 p-5 md:p-6 bg-amber-50/70 border border-amber-200 rounded-2xl shadow-sm">
                         <h3 class="text-[11px] font-black text-amber-800 mb-4 uppercase tracking-[0.15em] flex items-center gap-2 pb-3 border-b border-amber-200/50">
                             <i class="ph-bold ph-calendar-plus text-lg"></i> Tentukan Jadwal Kedatangan
@@ -337,7 +337,7 @@
                             <button @click="addToCart()" class="w-full py-4 px-6 bg-violet-600 text-white font-black hover:bg-violet-950 transition-all shadow-lg shadow-violet-200/50 flex items-center justify-center gap-3 group rounded-2xl">
 
                                 <!-- JIKA PRODUK JASA / RESERVASI -->
-                                @if($product->is_service)
+                                @if($product->need_reservation)
                                     <div class="flex items-center gap-3">
                                         <i class="ph-bold ph-calendar-plus text-xl text-amber-400"></i>
                                         <span>Reservasi Jadwal</span>
@@ -345,7 +345,7 @@
                                 @else
                                     <div class="flex items-center gap-3">
                                         <i class="ph-bold ph-shopping-cart-simple text-xl text-amber-400 group-hover:scale-110 transition-transform"></i>
-                                        <span>Tambah ke Keranjang</span>
+                                        <span>Masukkan Keranjang</span>
                                     </div>
                                 @endif
 
@@ -506,6 +506,34 @@
         </div>
 
     </div>
+
+    <!-- TOAST NOTIFICATION (Alert Samping) -->
+        <div x-show="showToast" 
+             x-transition:enter="transform ease-out duration-300 transition"
+             x-transition:enter-start="translate-y-4 opacity-0 sm:translate-y-0 sm:translate-x-10"
+             x-transition:enter-end="translate-y-0 opacity-100 sm:translate-x-0"
+             x-transition:leave="transition ease-in duration-200"
+             x-transition:leave-start="opacity-100 sm:translate-x-0"
+             x-transition:leave-end="opacity-0 sm:translate-x-10"
+             class="fixed bottom-5 right-5 sm:top-5 sm:bottom-auto z-[100] flex w-full max-w-[320px] bg-white shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-emerald-100 rounded-2xl p-4"
+             style="display: none;" x-cloak>
+             
+            <div class="flex items-start gap-3 w-full">
+                <!-- Icon Sukses -->
+                <i class="ph-fill ph-check-circle text-2xl text-emerald-500 shrink-0"></i>
+                
+                <!-- Pesan -->
+                <div class="flex-1 pt-0.5">
+                    <p class="text-sm font-black text-slate-800 tracking-tight">Berhasil!</p>
+                    <p class="text-xs font-medium text-slate-500 mt-0.5 leading-snug" x-text="toastMessage"></p>
+                </div>
+                
+                <!-- Tombol Silang Manual -->
+                <button @click="showToast = false" class="text-slate-400 hover:text-slate-700 transition-colors shrink-0">
+                    <i class="ph-bold ph-x text-lg"></i>
+                </button>
+            </div>
+        </div>
 </div>
 
 <style>
@@ -531,6 +559,7 @@
     const storeOperatingHours = @json($product->businessUnit->operating_hours ?? []);
     const serviceDuration = {{ $product->duration_minutes ?? 30 }}; 
     const isServiceProduct = {{ $product->is_service ? 'true' : 'false' }};
+    const isNeedReservation = {{ $product->need_reservation ? 'true' : 'false' }};
     const daysMap = ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
 
     function compileImages(product) {
@@ -564,6 +593,21 @@
             showModal: false,
             showLoginModal: false,
             modalMessage: '',
+
+            // 1. TAMBAHKAN STATE TOAST INI
+            showToast: false,
+            toastMessage: '',
+
+            // 2. TAMBAHKAN METHOD TOAST INI
+            triggerToast(message) {
+                this.toastMessage = message;
+                this.showToast = true;
+                
+                // Hilang otomatis setelah 3 detik (3000ms)
+                setTimeout(() => {
+                    this.showToast = false;
+                }, 3000);
+            },
 
             // STATE RESERVASI
             reservationDate: '',
@@ -686,7 +730,7 @@
                 }
                 
                 // Validasi Tambahan untuk Reservasi
-                if (isServiceProduct) {
+                if (isNeedReservation) {
                     if (!this.reservationDate || !this.reservationTime) {
                         this.openModal('Silakan pilih Tanggal dan Jam Kedatangan Anda terlebih dahulu.');
                         return false;
@@ -720,8 +764,7 @@
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
-                        this.openModal(data.message);
-                        setTimeout(() => window.location.reload(), 1500);
+                       this.triggerToast(data.message || 'Item berhasil ditambahkan ke keranjang!');
                     } else {
                         this.openModal(data.message || 'Gagal menyimpan ke keranjang.');
                     }
