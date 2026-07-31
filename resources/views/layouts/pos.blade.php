@@ -70,5 +70,38 @@
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
     @stack('scripts')
+
+    <script>
+        function desktopApp() {
+            return {
+                currentTime: '',
+                isFullScreen: false,
+                
+                init() {
+                    this.updateTime();
+                    setInterval(() => this.updateTime(), 1000);
+                    
+                    // Deteksi perubahan fullscreen dari tombol keyboard ESC/F11
+                    document.addEventListener('fullscreenchange', () => {
+                        this.isFullScreen = !!document.fullscreenElement;
+                    });
+                },
+                
+                updateTime() {
+                    const now = new Date();
+                    this.currentTime = now.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + 
+                                       now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                },
+                
+                toggleFullScreen() {
+                    if (!document.fullscreenElement) {
+                        document.documentElement.requestFullscreen().catch(err => console.log(err));
+                    } else {
+                        if (document.exitFullscreen) document.exitFullscreen();
+                    }
+                }
+            }
+        }
+    </script>
 </body>
 </html>

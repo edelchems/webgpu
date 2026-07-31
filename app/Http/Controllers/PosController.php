@@ -799,4 +799,21 @@ class PosController extends Controller
 
         return response()->json(['status' => 'success']);
     }
+
+    public function welcomepos()
+    {
+        // 1. Ambil unit bisnis yang aktif untuk kasir ini
+        if (!auth()->check()) {
+            return redirect()->route('login');
+        }
+        
+        $userId = auth()->id();
+        $activeUnits = \App\Models\Cashier::where('user_id', $userId)
+            ->where('is_active', true)
+            ->with('businessUnit')
+            ->get();
+
+        // 2. Tampilkan halaman welcome POS dengan daftar unit bisnis
+        return view('kasir.pos.welcome', compact('activeUnits'));
+    }
 }

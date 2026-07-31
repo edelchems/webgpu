@@ -91,6 +91,7 @@ Route::middleware(['auth'])->group(function () {
 
 
     /// Rute untuk Kasir (POS)
+    Route::get('/pos', [PosController::class, 'welcomepos'])->name('pos.welcomepos');
     Route::get('/pos/{unit}', [PosController::class, 'index'])->name('pos.index');
     Route::post('/pos/orders/{order}/checkout', [PosController::class, 'checkoutProcess'])->name('pos.orders.checkout');
     Route::delete('/pos/orders/{order}/rollback', [PosController::class, 'rollbackOrder'])->name('pos.orders.rollback');
