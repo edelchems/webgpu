@@ -779,8 +779,45 @@
                     }
                 },
 
-                selectProductForAdd(product) {
-                    this.selectedCatalogProduct = product;
+               selectProductForAdd(product) {
+                    // 1. Cek apakah produk punya variasi ATAU merupakan produk rentang harga
+                    const hasVariations = product.variations && product.variations.length > 0;
+                    const isPriceRange = product.is_price_range;
+
+                    if (hasVariations || isPriceRange) {
+                        // --- KONDISI A: BUKA PANEL KANAN ---
+                        // Jika butuh pilihan kasir, buka panel kanan seperti biasa
+                        this.selectedCatalogProduct = product;
+                        this.addQuantity = 1;
+                        
+                        if (hasVariations) {
+                            // Opsional: Langsung pilih variasi pertama agar kasir lebih cepat
+                            this.selectedVariationId = product.variations[0].id;
+                        } else {
+                            this.selectedVariationId = null;
+                        }
+
+                        if (isPriceRange) {
+                            // Set harga awal ke harga minimal
+                            this.customPrice = product.min_price || 0; 
+                        }
+
+                    } else {
+                        // --- KONDISI B: LANGSUNG MASUK KASIR ---
+                        // Jika produk tunggal biasa, langsung eksekusi tanpa buka panel
+                        
+                        // Simpan data di background secara "diam-diam"
+                        this.selectedCatalogProduct = product;
+                        this.selectedVariationId = null;
+                        this.addQuantity = 1;
+                        
+                        // Panggil fungsi tambah ke keranjang
+                        this.confirmAddProduct();
+                        
+                        // Langsung hapus selectedCatalogProduct agar panel kanan 
+                        // tidak ter-trigger (tidak sempat terbuka)
+                        this.selectedCatalogProduct = null;
+                    }
                 },
 
                 get currentMaxStock() {
